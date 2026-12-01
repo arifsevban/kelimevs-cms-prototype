@@ -115,23 +115,83 @@ test('Kural 6 & 8: Kendi listesinde olmayan anahtar ve çift boşluk uyarısı +
     assert.deepEqual(fixedAliases, ['elma', 'kırmızı elma', 'yeşil elma']);
 });
 
-test('Kural 7: Damerau-Levenshtein mesafesi <= 1 olan anahtar çiftleri uyarısı', () => {
+test('Kural 7: Uzun (>=7) ve mesafesi 1 olan anahtar çiftleri uyarısı, kısa ve rakam farklarının hariç tutulması', () => {
+    const resWarn = validateQuestionPool({
+        genel: {
+            q_warn_dl: {
+                question: 'Şirket?',
+                acceptable_answers: {
+                    alibaba: ['alibaba'],
+                    alibabb: ['alibabb']
+                }
+            }
+        }
+    });
+    assert.equal(resWarn.valid, true);
+    const warn7 = resWarn.warnings.filter(w => w.rule === 7);
+    assert.equal(warn7.length, 1);
+    assert.ok(warn7[0].message.includes('alibaba'));
+    assert.ok(warn7[0].message.includes('alibabb'));
+
+    const resNoWarn = validateQuestionPool({
+        genel: {
+            q_short1: {
+                question: 'İsimler?',
+                acceptable_answers: {
+                    ali: ['ali'],
+                    ayla: ['ayla']
+                }
+            },
+            q_short2: {
+                question: 'Alan adı?',
+                acceptable_answers: {
+                    com: ['com'],
+                    co: ['co']
+                }
+            },
+            q_short3: {
+                question: 'Tablet?',
+                acceptable_answers: {
+                    ipad: ['ipad'],
+                    ipod: ['ipod']
+                }
+            },
+            q_digit: {
+                question: 'İşletim sistemi?',
+                acceptable_answers: {
+                    'windows 1': ['windows 1'],
+                    'windows 10': ['windows 10'],
+                    'iphone 15': ['iphone 15'],
+                    'iphone 16': ['iphone 16']
+                }
+            }
+        }
+    });
+    assert.equal(resNoWarn.valid, true);
+    assert.equal(resNoWarn.warnings.filter(w => w.rule === 7).length, 0);
+});
+
+test('Kural 7: Soru bazında gruplama ve en fazla 5 örnek (+N daha)', () => {
     const res = validateQuestionPool({
         genel: {
-            q_dl: {
-                question: 'Yazı aracı?',
+            q_group: {
+                question: 'Çoklu varyant?',
                 acceptable_answers: {
-                    kalem: ['kalem'],
-                    kalme: ['kalme'],
-                    masa: ['masa'],
-                    masaa: ['masaa']
+                    aaaaaaa: ['aaaaaaa'],
+                    aaaaaab: ['aaaaaab'],
+                    aaaaaac: ['aaaaaac'],
+                    aaaaaad: ['aaaaaad'],
+                    aaaaaae: ['aaaaaae'],
+                    aaaaaaf: ['aaaaaaf'],
+                    aaaaaag: ['aaaaaag']
                 }
             }
         }
     });
     assert.equal(res.valid, true);
-    const rule7Warnings = res.warnings.filter(w => w.rule === 7);
-    assert.equal(rule7Warnings.length, 2);
+    const warn7 = res.warnings.filter(w => w.rule === 7);
+    assert.equal(warn7.length, 1);
+    assert.ok(warn7[0].message.includes('+16 daha'));
 });
 
 test('Tamamen geçerli havuz: 0 hata, 0 uyarı', () => {

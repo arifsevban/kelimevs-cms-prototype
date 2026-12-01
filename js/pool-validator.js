@@ -72,6 +72,42 @@ function hasExtraWhitespace(str) {
 }
 
 /**
+ * Mesafesi 1 olan iki normalize edilmiş anahtar arasındaki farkın
+ * rakam karakterinden kaynaklanıp kaynaklanmadığını kontrol eder.
+ */
+function isDigitOnlyDifference(s1, s2) {
+    if (s1.length === s2.length) {
+        const diffIndices = [];
+        for (let i = 0; i < s1.length; i++) {
+            if (s1[i] !== s2[i]) diffIndices.push(i);
+        }
+        if (diffIndices.length === 1) {
+            const idx = diffIndices[0];
+            return /\d/.test(s1[idx]) || /\d/.test(s2[idx]);
+        }
+        if (diffIndices.length === 2) {
+            return diffIndices.some(idx => /\d/.test(s1[idx]) || /\d/.test(s2[idx]));
+        }
+        return false;
+    }
+
+    if (Math.abs(s1.length - s2.length) === 1) {
+        const longer = s1.length > s2.length ? s1 : s2;
+        const shorter = s1.length > s2.length ? s2 : s1;
+        let diffIdx = shorter.length;
+        for (let i = 0; i < shorter.length; i++) {
+            if (longer[i] !== shorter[i]) {
+                diffIdx = i;
+                break;
+            }
+        }
+        return /\d/.test(longer[diffIdx]);
+    }
+
+    return false;
+}
+
+/**
  * Soru havuzunu doğrular ve uyarı kapsamındaki otomatik düzeltmeleri uygular.
  * @param {Record<string, Record<string, any>>} questionsPool
  * @returns {{
@@ -279,25 +315,31 @@ export function validateQuestionPool(questionsPool) {
                 fixedAcceptable[key] = fixedList;
             }
 
-            // Kural 7: İki anahtar normalize sonrası aynı veya Damerau-Levenshtein mesafesi <= 1
+            // Kural 7: Uzunluğu >= 7, Damerau-Levenshtein mesafesi === 1 ve farkı rakam olmayan anahtar çiftleri (soru bazında gruplanır)
+            const similarPairs = [];
             for (let i = 0; i < normalizedKeys.length; i++) {
                 for (let j = i + 1; j < normalizedKeys.length; j++) {
                     const a = normalizedKeys[i];
                     const b = normalizedKeys[j];
+                    if (a.normKey.length < 7 || b.normKey.length < 7) continue;
                     const dist = damerauLevenshtein(a.normKey, b.normKey);
-                    if (dist <= 1) {
-                        const detail = dist === 0
-                            ? `normalize sonrası aynı ("${a.normKey}")`
-                            : `yazım varyantı olabilir (Damerau-Levenshtein mesafesi: 1)`;
-                        warnings.push({
-                            category: categoryId,
-                            questionId,
-                            key: `${a.key} / ${b.key}`,
-                            rule: 7,
-                            message: `"${a.key}" ve "${b.key}" anahtarları ${detail} — çift puan riski.`
-                        });
-                    }
+                    if (dist !== 1) continue;
+                    if (isDigitOnlyDifference(a.normKey, b.normKey)) continue;
+                    similarPairs.push(`"${a.key}" / "${b.key}"`);
                 }
+            }
+
+            if (similarPairs.length > 0) {
+                const shownPairs = similarPairs.slice(0, 5);
+                const remaining = similarPairs.length - shownPairs.length;
+                const moreSuffix = remaining > 0 ? ` (+${remaining} daha)` : '';
+                warnings.push({
+                    category: categoryId,
+                    questionId,
+                    key: `${shownPairs.join(', ')}${moreSuffix}`,
+                    rule: 7,
+                    message: `Yazım varyantı olabilecek anahtar çiftleri (mesafe 1, çift puan riski): ${shownPairs.join(', ')}${moreSuffix}.`
+                });
             }
 
             clonedQ.acceptable_answers = fixedAcceptable;
