@@ -729,7 +729,7 @@ async function exportBackupData() {
     }
 
     exportBackupBtn.disabled = true;
-    exportBackupBtn.innerHTML = '<i data-lucide="loader-circle" class="w-4 h-4 text-emerald-400 animate-spin"></i>';
+    exportBackupBtn.innerHTML = '<i data-lucide="loader-circle" class="w-4 h-4 animate-spin"></i>';
     lucide.createIcons();
 
     try {
@@ -790,7 +790,7 @@ async function exportBackupData() {
         showToast('Yedekleme sırasında bir hata oluştu: ' + err.message, 'error');
     } finally {
         exportBackupBtn.disabled = false;
-        exportBackupBtn.innerHTML = '<i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>';
+        exportBackupBtn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i>';
         lucide.createIcons();
     }
 }
@@ -1377,849 +1377,850 @@ async function importBackupData(file) {
             const confirmed = await appConfirm(confirmMessageHtml, true, true);
             if (!confirmed) return;
 
-                            // Uygulamadan önce mevcut havuzun tam yedeğini otomatik olarak indir (geri dönülebilmesi için)
-                            triggerAutoBackup(currentQuestionsData, currentCategoriesData);
+            // Uygulamadan önce mevcut havuzun tam yedeğini otomatik olarak indir (geri dönülebilmesi için)
+            triggerAutoBackup(currentQuestionsData, currentCategoriesData);
 
-                            await set(ref(db, 'questions_pool'), mergedQuestionsPool);
+            await set(ref(db, 'questions_pool'), mergedQuestionsPool);
 
-                            // Update local state immediately
-                            questionsData = mergedQuestionsPool;
-                            rebuildQuestionsIndex();
-                            renderQuestionList();
+            // Update local state immediately
+            questionsData = mergedQuestionsPool;
+            rebuildQuestionsIndex();
+            renderQuestionList();
 
-                            if (categoriesData && categoriesData.length > 0) {
-                                const currentCats = loadCategories();
-                                const existingValues = new Set(currentCats.map(c => c.value));
-                                const mergedCategories = [...currentCats];
+            if (categoriesData && categoriesData.length > 0) {
+                const currentCats = loadCategories();
+                const existingValues = new Set(currentCats.map(c => c.value));
+                const mergedCategories = [...currentCats];
 
-                                categoriesData.forEach(c => {
-                                    if (c && c.value && !existingValues.has(c.value)) {
-                                        existingValues.add(c.value);
-                                        mergedCategories.push(c);
-                                    }
-                                });
-
-                                saveCategories(mergedCategories);
-                                populateCategoryDropdowns();
-                                if (categoryManageList && !categoryManageList.classList.contains('hidden')) {
-                                    renderCategoryManageList();
-                                }
-                            }
-
-                            // Toplu işlem sonunda TEK sefer içerik sürümünü artır
-                            await bumpContentVersion(true);
-
-                            if (isOverwriteMode) {
-                                showToast(`${overwriteCount} soru üzerine yazıldı, ${newCount} yeni soru başarıyla eklendi.`, 'success');
-                            } else {
-                                showToast(`${questionCount} soru var olan soruların üzerine başarıyla eklendi.`, 'success');
-                            }
-                        } catch (err) {
-                            console.error('Import error:', err);
-                            showToast('İçe aktarma sırasında bir hata oluştu: ' + err.message, 'error');
-                        }
-                    };
-
-                    reader.onerror = () => {
-                        showToast('Dosya okunurken bir hata oluştu.', 'error');
-                    };
-
-                    reader.readAsText(file);
-                }
-
-                function openViewAllModal() {
-                    if (viewAllSearchQuestionInput) viewAllSearchQuestionInput.value = '';
-                    if (viewAllSearchAnswerInput) viewAllSearchAnswerInput.value = '';
-                    if (viewAllFilterCategory) viewAllFilterCategory.value = 'all';
-
-                    viewAllModal.classList.remove('hidden');
-                    document.body.classList.add('overflow-hidden');
-                    requestAnimationFrame(() => {
-                        viewAllCard.classList.remove('scale-95', 'opacity-0');
-                        viewAllCard.classList.add('scale-100', 'opacity-100');
-                    });
-                    renderViewAllQuestionList();
-                }
-
-                function closeViewAllModal(immediate = false) {
-                    viewAllCard.classList.remove('scale-100', 'opacity-100');
-                    viewAllCard.classList.add('scale-95', 'opacity-0');
-                    document.body.classList.remove('overflow-hidden');
-                    if (immediate) {
-                        viewAllModal.classList.add('hidden');
-                    } else {
-                        setTimeout(() => {
-                            viewAllModal.classList.add('hidden');
-                        }, 200);
+                categoriesData.forEach(c => {
+                    if (c && c.value && !existingValues.has(c.value)) {
+                        existingValues.add(c.value);
+                        mergedCategories.push(c);
                     }
+                });
+
+                saveCategories(mergedCategories);
+                populateCategoryDropdowns();
+                if (categoryManageList && !categoryManageList.classList.contains('hidden')) {
+                    renderCategoryManageList();
                 }
+            }
 
-                function renderViewAllQuestionList() {
-                    setupListEventDelegation();
-                    const questionSearchQuery = viewAllSearchQuestionInput ? toTurkishLowerCase(viewAllSearchQuestionInput.value) : '';
-                    const answerSearchQuery = viewAllSearchAnswerInput ? toTurkishLowerCase(viewAllSearchAnswerInput.value) : '';
-                    const categoryFilter = viewAllFilterCategory ? viewAllFilterCategory.value : 'all';
+            // Toplu işlem sonunda TEK sefer içerik sürümünü artır
+            await bumpContentVersion(true);
 
-                    const filtered = questionsIndex.filter(item => {
-                        if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
-                        if (questionSearchQuery && !item.normQuestion.includes(questionSearchQuery)) return false;
-                        if (answerSearchQuery && !item.normAnswers.includes(answerSearchQuery)) return false;
-                        return true;
-                    });
+            if (isOverwriteMode) {
+                showToast(`${overwriteCount} soru üzerine yazıldı, ${newCount} yeni soru başarıyla eklendi.`, 'success');
+            } else {
+                showToast(`${questionCount} soru var olan soruların üzerine başarıyla eklendi.`, 'success');
+            }
+        } catch (err) {
+            console.error('Import error:', err);
+            showToast('İçe aktarma sırasında bir hata oluştu: ' + err.message, 'error');
+        }
+    };
 
-                    if (viewAllCountSpan) {
-                        viewAllCountSpan.textContent = `${filtered.length} soru`;
-                    }
+    reader.onerror = () => {
+        showToast('Dosya okunurken bir hata oluştu.', 'error');
+    };
 
-                    if (!viewAllListContainer) return;
+    reader.readAsText(file);
+}
 
-                    if (filtered.length === 0) {
-                        viewAllListContainer.innerHTML = `
+function openViewAllModal() {
+    if (viewAllSearchQuestionInput) viewAllSearchQuestionInput.value = '';
+    if (viewAllSearchAnswerInput) viewAllSearchAnswerInput.value = '';
+    if (viewAllFilterCategory) viewAllFilterCategory.value = 'all';
+
+    viewAllModal.classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+    requestAnimationFrame(() => {
+        viewAllCard.classList.remove('scale-95', 'opacity-0');
+        viewAllCard.classList.add('scale-100', 'opacity-100');
+    });
+    renderViewAllQuestionList();
+}
+
+function closeViewAllModal(immediate = false) {
+    viewAllCard.classList.remove('scale-100', 'opacity-100');
+    viewAllCard.classList.add('scale-95', 'opacity-0');
+    document.body.classList.remove('overflow-hidden');
+    if (immediate) {
+        viewAllModal.classList.add('hidden');
+    } else {
+        setTimeout(() => {
+            viewAllModal.classList.add('hidden');
+        }, 200);
+    }
+}
+
+function renderViewAllQuestionList() {
+    setupListEventDelegation();
+    const questionSearchQuery = viewAllSearchQuestionInput ? toTurkishLowerCase(viewAllSearchQuestionInput.value) : '';
+    const answerSearchQuery = viewAllSearchAnswerInput ? toTurkishLowerCase(viewAllSearchAnswerInput.value) : '';
+    const categoryFilter = viewAllFilterCategory ? viewAllFilterCategory.value : 'all';
+
+    const filtered = questionsIndex.filter(item => {
+        if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
+        if (questionSearchQuery && !item.normQuestion.includes(questionSearchQuery)) return false;
+        if (answerSearchQuery && !item.normAnswers.includes(answerSearchQuery)) return false;
+        return true;
+    });
+
+    if (viewAllCountSpan) {
+        viewAllCountSpan.textContent = `${filtered.length} soru`;
+    }
+
+    if (!viewAllListContainer) return;
+
+    if (filtered.length === 0) {
+        viewAllListContainer.innerHTML = `
             <div class="col-span-full text-center py-20 text-neutral-500 text-sm">
                 <i data-lucide="clipboard-list" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
                 Arama kriterlerine uygun soru bulunamadı.
             </div>
         `;
-                        lucide.createIcons();
-                        return;
-                    }
+        lucide.createIcons();
+        return;
+    }
 
-                    viewAllListContainer.innerHTML = filtered.map(generateQuestionCardHTML).join('');
-                    lucide.createIcons();
+    viewAllListContainer.innerHTML = filtered.map(generateQuestionCardHTML).join('');
+    lucide.createIcons();
+}
+
+const appModal = document.getElementById('app-modal');
+const modalCard = document.getElementById('modal-card');
+const modalMessage = document.getElementById('modal-message');
+const modalInput = document.getElementById('modal-input');
+const modalConfirmBtn = document.getElementById('modal-confirm-btn');
+const modalCancelBtn = document.getElementById('modal-cancel-btn');
+const modalBackdrop = document.getElementById('modal-backdrop');
+
+function showModal() {
+    appModal.classList.remove('hidden');
+    requestAnimationFrame(() => {
+        modalCard.classList.remove('scale-95', 'opacity-0');
+        modalCard.classList.add('scale-100', 'opacity-100');
+    });
+}
+
+function hideModal() {
+    modalCard.classList.remove('scale-100', 'opacity-100');
+    modalCard.classList.add('scale-95', 'opacity-0');
+    setTimeout(() => {
+        appModal.classList.add('hidden');
+        modalInput.classList.add('hidden');
+        modalInput.value = '';
+    }, 200);
+}
+
+function appConfirm(message, isHtml = false, isLarge = false) {
+    return new Promise((resolve) => {
+        if (isHtml) {
+            modalMessage.innerHTML = message;
+        } else {
+            modalMessage.textContent = message;
+        }
+        if (isLarge) {
+            modalCard.classList.remove('max-w-sm');
+            modalCard.classList.add('max-w-lg');
+        }
+        modalInput.classList.add('hidden');
+        modalConfirmBtn.textContent = 'Onayla';
+        showModal();
+
+        const cleanup = () => {
+            modalConfirmBtn.onclick = null;
+            modalCancelBtn.onclick = null;
+            modalBackdrop.onclick = null;
+            if (isLarge) {
+                modalCard.classList.remove('max-w-lg');
+                modalCard.classList.add('max-w-sm');
+            }
+            hideModal();
+        };
+
+        modalConfirmBtn.onclick = () => { cleanup(); resolve(true); };
+        modalCancelBtn.onclick = () => { cleanup(); resolve(false); };
+        modalBackdrop.onclick = () => { cleanup(); resolve(false); };
+    });
+}
+
+function appAlert(message, isHtml = false, isLarge = false) {
+    return new Promise((resolve) => {
+        if (isHtml) {
+            modalMessage.innerHTML = message;
+        } else {
+            modalMessage.textContent = message;
+        }
+        if (isLarge) {
+            modalCard.classList.remove('max-w-sm');
+            modalCard.classList.add('max-w-lg');
+        }
+        modalInput.classList.add('hidden');
+        modalCancelBtn.classList.add('hidden');
+        modalConfirmBtn.textContent = 'Kapat';
+        showModal();
+
+        const cleanup = () => {
+            modalConfirmBtn.onclick = null;
+            modalBackdrop.onclick = null;
+            modalCancelBtn.classList.remove('hidden');
+            if (isLarge) {
+                modalCard.classList.remove('max-w-lg');
+                modalCard.classList.add('max-w-sm');
+            }
+            hideModal();
+        };
+
+        modalConfirmBtn.onclick = () => { cleanup(); resolve(); };
+        modalBackdrop.onclick = () => { cleanup(); resolve(); };
+    });
+}
+
+function appPrompt(message, defaultValue = '') {
+    return new Promise((resolve) => {
+        modalMessage.textContent = message;
+        modalInput.classList.remove('hidden');
+        modalInput.value = defaultValue;
+        modalConfirmBtn.textContent = 'Kaydet';
+        showModal();
+        setTimeout(() => modalInput.focus(), 100);
+
+        const cleanup = () => {
+            modalConfirmBtn.onclick = null;
+            modalCancelBtn.onclick = null;
+            modalBackdrop.onclick = null;
+            modalInput.onkeydown = null;
+            hideModal();
+        };
+
+        modalConfirmBtn.onclick = () => { const v = modalInput.value; cleanup(); resolve(v); };
+        modalCancelBtn.onclick = () => { cleanup(); resolve(null); };
+        modalBackdrop.onclick = () => { cleanup(); resolve(null); };
+        modalInput.onkeydown = (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); const v = modalInput.value; cleanup(); resolve(v); }
+            if (e.key === 'Escape') { cleanup(); resolve(null); }
+        };
+    });
+}
+
+function loadConfigFromStorage() {
+    const saved = localStorage.getItem('firebase_cms_config');
+    if (saved) {
+        try {
+            const parsed = JSON.parse(saved);
+            document.getElementById('cfg-apiKey').value = parsed.apiKey || '';
+            document.getElementById('cfg-authDomain').value = parsed.authDomain || '';
+            document.getElementById('cfg-databaseURL').value = parsed.databaseURL || '';
+            document.getElementById('cfg-projectId').value = parsed.projectId || '';
+            document.getElementById('cfg-storageBucket').value = parsed.storageBucket || '';
+            document.getElementById('cfg-appId').value = parsed.appId || '';
+            return parsed;
+        } catch (e) {
+            console.error("Storage config parse error", e);
+        }
+    }
+    return null;
+}
+
+function updateConnectionBadge(status, message = '') {
+    if (status === 'logged_in' || (status === true && currentUser)) {
+        isFirebaseConnected = true;
+        dbStatusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-950/40 text-emerald-300 border border-emerald-800/60";
+        dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Bağlı`;
+        if (message) showToast(message, 'success');
+    } else if (status === 'logged_out' || (status === true && !currentUser)) {
+        isFirebaseConnected = false;
+        dbStatusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-950/40 text-amber-300 border border-amber-800/60";
+        dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Giriş Yapılmadı`;
+        if (message) showToast(message, 'warning');
+    } else {
+        isFirebaseConnected = false;
+        dbStatusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-neutral-900 text-neutral-400 border border-neutral-800";
+        dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Bağlantı Yok`;
+        if (message) showToast(message, 'error');
+    }
+}
+
+function updateAuthUI(user) {
+    if (user) {
+        if (authLoggedOutBox) authLoggedOutBox.classList.add('hidden');
+        if (authLoggedInBox) authLoggedInBox.classList.remove('hidden');
+        if (authCurrentUserEmail) authCurrentUserEmail.textContent = user.email || 'Bilinmiyor';
+
+        if (authHeaderSection) {
+            authHeaderSection.classList.remove('hidden');
+            authHeaderSection.classList.add('flex');
+        }
+    } else {
+        if (authLoggedOutBox) authLoggedOutBox.classList.remove('hidden');
+        if (authLoggedInBox) authLoggedInBox.classList.add('hidden');
+        if (authHeaderSection) {
+            authHeaderSection.classList.add('hidden');
+            authHeaderSection.classList.remove('flex');
+        }
+        if (authPasswordInput) authPasswordInput.value = '';
+    }
+    if (window.lucide) lucide.createIcons();
+}
+
+function cleanupDatabaseListeners() {
+    if (typeof questionsListener === 'function') {
+        try { questionsListener(); } catch (e) { }
+        questionsListener = null;
+    }
+    if (typeof categoriesListener === 'function') {
+        try { categoriesListener(); } catch (e) { }
+        categoriesListener = null;
+    }
+}
+
+async function loginUser(email, password) {
+    if (!auth) {
+        showToast("Önce Firebase yapılandırmasını kaydedin.", "error");
+        return;
+    }
+    if (!email || !password) {
+        showToast("Lütfen e-posta ve parola giriniz.", "error");
+        return;
+    }
+
+    if (authLoginBtn) {
+        authLoginBtn.disabled = true;
+    }
+    if (authLoginBtnText) {
+        authLoginBtnText.textContent = "Giriş Yapılıyor...";
+    }
+
+    try {
+        await signInWithEmailAndPassword(auth, email, password);
+        showToast("Yönetici girişi başarılı!", "success");
+        if (authPasswordInput) authPasswordInput.value = '';
+        if (configPanel && !configPanel.classList.contains('hidden')) {
+            configPanel.classList.add('hidden');
+        }
+    } catch (err) {
+        console.error("Login failure:", err);
+        let msg = "Giriş başarısız oldu: " + err.message;
+        if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
+            msg = "E-posta veya parola hatalı.";
+        } else if (err.code === 'auth/user-not-found') {
+            msg = "Bu e-posta adresiyle kayıtlı kullanıcı bulunamadı.";
+        } else if (err.code === 'auth/invalid-email') {
+            msg = "Geçersiz e-posta adresi formatı.";
+        } else if (err.code === 'auth/too-many-requests') {
+            msg = "Çok fazla başarısız deneme yapıldı. Lütfen biraz bekleyin.";
+        } else if (err.code === 'auth/network-request-failed') {
+            msg = "Ağ bağlantı hatası. İnternetinizi kontrol edin.";
+        }
+        showToast(msg, "error");
+    } finally {
+        if (authLoginBtn) authLoginBtn.disabled = false;
+        if (authLoginBtnText) authLoginBtnText.textContent = "Giriş Yap";
+    }
+}
+
+async function logoutUser() {
+    if (!auth) return;
+    const confirmed = await appConfirm("Oturumu kapatmak istediğinize emin misiniz?");
+    if (!confirmed) return;
+
+    try {
+        await signOut(auth);
+        showToast("Oturum kapatıldı.", "info");
+    } catch (err) {
+        console.error("Logout failure:", err);
+        showToast("Çıkış yapılırken bir hata oluştu: " + err.message, "error");
+    }
+}
+
+async function setupFirebase(config) {
+    if (!config || !config.databaseURL || !config.apiKey) {
+        updateConnectionBadge(false);
+        return false;
+    }
+
+    try {
+        cleanupDatabaseListeners();
+        if (typeof authUnsubscribe === 'function') {
+            try { authUnsubscribe(); } catch (e) { }
+            authUnsubscribe = null;
+        }
+
+        try {
+            const currentApp = getApp();
+            await deleteApp(currentApp);
+        } catch (e) { }
+
+        firebaseApp = initializeApp(config);
+        db = getDatabase(firebaseApp);
+        auth = getAuth(firebaseApp);
+
+        try {
+            await setPersistence(auth, browserLocalPersistence);
+        } catch (pErr) {
+            console.warn("Auth persistence error:", pErr);
+        }
+
+        authUnsubscribe = onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            updateAuthUI(user);
+
+            if (user) {
+                updateConnectionBadge('logged_in');
+                listenToQuestions();
+                listenToCategories();
+            } else {
+                cleanupDatabaseListeners();
+                questionsData = {};
+                questionsIndex = [];
+                renderQuestionList();
+                updateConnectionBadge('logged_out');
+            }
+        });
+
+        return true;
+    } catch (err) {
+        console.error("Firebase startup failure", err);
+        updateConnectionBadge(false, "Firebase bağlantısı başarısız oldu: " + err.message);
+        return false;
+    }
+}
+
+function listenToQuestions() {
+    if (!db || !currentUser) return;
+
+    if (typeof questionsListener === 'function') {
+        try { questionsListener(); } catch (e) { }
+    }
+
+    const dbRef = ref(db, 'questions_pool');
+
+    try {
+        questionsListener = onValue(dbRef, (snapshot) => {
+            if (snapshot.exists()) {
+                questionsData = snapshot.val();
+                rebuildQuestionsIndex();
+            } else {
+                questionsData = {};
+                rebuildQuestionsIndex();
+            }
+            renderQuestionList();
+        }, (error) => {
+            console.error("Firebase read error:", error);
+            showToast("Soru listesi yüklenemedi: " + error.message, "error");
+        });
+    } catch (err) {
+        console.error("Error setting up listener:", err);
+    }
+}
+
+function listenToCategories() {
+    if (!db || !currentUser) return;
+
+    if (typeof categoriesListener === 'function') {
+        try { categoriesListener(); } catch (e) { }
+    }
+
+    const catRef = ref(db, 'cms_categories');
+
+    try {
+        categoriesListener = onValue(catRef, (snapshot) => {
+            if (snapshot.exists()) {
+                const firebaseCats = snapshot.val();
+
+                if (Array.isArray(firebaseCats) && firebaseCats.length > 0) {
+                    categoriesCache = firebaseCats;
+                    localStorage.setItem('cms_categories', JSON.stringify(firebaseCats));
+                    populateCategoryDropdowns();
+                    if (!categoryManageList.classList.contains('hidden')) renderCategoryManageList();
                 }
-
-                const appModal = document.getElementById('app-modal');
-                const modalCard = document.getElementById('modal-card');
-                const modalMessage = document.getElementById('modal-message');
-                const modalInput = document.getElementById('modal-input');
-                const modalConfirmBtn = document.getElementById('modal-confirm-btn');
-                const modalCancelBtn = document.getElementById('modal-cancel-btn');
-                const modalBackdrop = document.getElementById('modal-backdrop');
-
-                function showModal() {
-                    appModal.classList.remove('hidden');
-                    requestAnimationFrame(() => {
-                        modalCard.classList.remove('scale-95', 'opacity-0');
-                        modalCard.classList.add('scale-100', 'opacity-100');
-                    });
+            } else {
+                // cms_categories yazımı content_version TETİKLEMESİN; yalnızca giriş yapılmışken otomatik ilk yazma çalışsın
+                if (currentUser) {
+                    const localCats = loadCategories();
+                    set(catRef, localCats).catch(err => console.error('Initial category push error:', err));
                 }
+            }
+        }, (error) => {
+            console.error("Firebase categories read error:", error);
+        });
+    } catch (err) {
+        console.error("Error setting up categories listener:", err);
+    }
+}
 
-                function hideModal() {
-                    modalCard.classList.remove('scale-100', 'opacity-100');
-                    modalCard.classList.add('scale-95', 'opacity-0');
-                    setTimeout(() => {
-                        appModal.classList.add('hidden');
-                        modalInput.classList.add('hidden');
-                        modalInput.value = '';
-                    }, 200);
-                }
+function renderQuestionList() {
+    if (questionsIndex.length === 0 && questionsData && Object.keys(questionsData).length > 0) {
+        rebuildQuestionsIndex();
+    }
+    setupListEventDelegation();
+    const searchQuery = searchInput ? toTurkishLowerCase(searchInput.value) : '';
+    const categoryFilter = filterCategory ? filterCategory.value : 'all';
 
-                function appConfirm(message, isHtml = false, isLarge = false) {
-                    return new Promise((resolve) => {
-                        if (isHtml) {
-                            modalMessage.innerHTML = message;
-                        } else {
-                            modalMessage.textContent = message;
-                        }
-                        if (isLarge) {
-                            modalCard.classList.remove('max-w-sm');
-                            modalCard.classList.add('max-w-lg');
-                        }
-                        modalInput.classList.add('hidden');
-                        modalConfirmBtn.textContent = 'Onayla';
-                        showModal();
+    const filtered = questionsIndex.filter(item => {
+        if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
+        if (!searchQuery) return true;
+        return item.normQuestion.includes(searchQuery) ||
+            item.normAnswers.includes(searchQuery) ||
+            item.normId.includes(searchQuery);
+    });
 
-                        const cleanup = () => {
-                            modalConfirmBtn.onclick = null;
-                            modalCancelBtn.onclick = null;
-                            modalBackdrop.onclick = null;
-                            if (isLarge) {
-                                modalCard.classList.remove('max-w-lg');
-                                modalCard.classList.add('max-w-sm');
-                            }
-                            hideModal();
-                        };
+    if (listCountSpan) {
+        listCountSpan.textContent = `${filtered.length} soru`;
+    }
 
-                        modalConfirmBtn.onclick = () => { cleanup(); resolve(true); };
-                        modalCancelBtn.onclick = () => { cleanup(); resolve(false); };
-                        modalBackdrop.onclick = () => { cleanup(); resolve(false); };
-                    });
-                }
+    if (!questionsListContainer) return;
 
-                function appAlert(message, isHtml = false, isLarge = false) {
-                    return new Promise((resolve) => {
-                        if (isHtml) {
-                            modalMessage.innerHTML = message;
-                        } else {
-                            modalMessage.textContent = message;
-                        }
-                        if (isLarge) {
-                            modalCard.classList.remove('max-w-sm');
-                            modalCard.classList.add('max-w-lg');
-                        }
-                        modalInput.classList.add('hidden');
-                        modalCancelBtn.classList.add('hidden');
-                        modalConfirmBtn.textContent = 'Kapat';
-                        showModal();
-
-                        const cleanup = () => {
-                            modalConfirmBtn.onclick = null;
-                            modalBackdrop.onclick = null;
-                            modalCancelBtn.classList.remove('hidden');
-                            if (isLarge) {
-                                modalCard.classList.remove('max-w-lg');
-                                modalCard.classList.add('max-w-sm');
-                            }
-                            hideModal();
-                        };
-
-                        modalConfirmBtn.onclick = () => { cleanup(); resolve(); };
-                        modalBackdrop.onclick = () => { cleanup(); resolve(); };
-                    });
-                }
-
-                function appPrompt(message, defaultValue = '') {
-                    return new Promise((resolve) => {
-                        modalMessage.textContent = message;
-                        modalInput.classList.remove('hidden');
-                        modalInput.value = defaultValue;
-                        modalConfirmBtn.textContent = 'Kaydet';
-                        showModal();
-                        setTimeout(() => modalInput.focus(), 100);
-
-                        const cleanup = () => {
-                            modalConfirmBtn.onclick = null;
-                            modalCancelBtn.onclick = null;
-                            modalBackdrop.onclick = null;
-                            modalInput.onkeydown = null;
-                            hideModal();
-                        };
-
-                        modalConfirmBtn.onclick = () => { const v = modalInput.value; cleanup(); resolve(v); };
-                        modalCancelBtn.onclick = () => { cleanup(); resolve(null); };
-                        modalBackdrop.onclick = () => { cleanup(); resolve(null); };
-                        modalInput.onkeydown = (e) => {
-                            if (e.key === 'Enter') { e.preventDefault(); const v = modalInput.value; cleanup(); resolve(v); }
-                            if (e.key === 'Escape') { cleanup(); resolve(null); }
-                        };
-                    });
-                }
-
-                function loadConfigFromStorage() {
-                    const saved = localStorage.getItem('firebase_cms_config');
-                    if (saved) {
-                        try {
-                            const parsed = JSON.parse(saved);
-                            document.getElementById('cfg-apiKey').value = parsed.apiKey || '';
-                            document.getElementById('cfg-authDomain').value = parsed.authDomain || '';
-                            document.getElementById('cfg-databaseURL').value = parsed.databaseURL || '';
-                            document.getElementById('cfg-projectId').value = parsed.projectId || '';
-                            document.getElementById('cfg-storageBucket').value = parsed.storageBucket || '';
-                            document.getElementById('cfg-appId').value = parsed.appId || '';
-                            return parsed;
-                        } catch (e) {
-                            console.error("Storage config parse error", e);
-                        }
-                    }
-                    return null;
-                }
-
-                function updateConnectionBadge(status, message = '') {
-                    if (status === 'logged_in' || (status === true && currentUser)) {
-                        isFirebaseConnected = true;
-                        dbStatusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-950/40 text-emerald-300 border border-emerald-800/60";
-                        dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Bağlı`;
-                        if (message) showToast(message, 'success');
-                    } else if (status === 'logged_out' || (status === true && !currentUser)) {
-                        isFirebaseConnected = false;
-                        dbStatusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-950/40 text-amber-300 border border-amber-800/60";
-                        dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Giriş Yapılmadı`;
-                        if (message) showToast(message, 'warning');
-                    } else {
-                        isFirebaseConnected = false;
-                        dbStatusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-neutral-900 text-neutral-400 border border-neutral-800";
-                        dbStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Bağlantı Yok`;
-                        if (message) showToast(message, 'error');
-                    }
-                }
-
-                function updateAuthUI(user) {
-                    if (user) {
-                        if (authLoggedOutBox) authLoggedOutBox.classList.add('hidden');
-                        if (authLoggedInBox) authLoggedInBox.classList.remove('hidden');
-                        if (authCurrentUserEmail) authCurrentUserEmail.textContent = user.email || 'Bilinmiyor';
-
-                        if (authHeaderSection) {
-                            authHeaderSection.classList.remove('hidden');
-                            authHeaderSection.classList.add('flex');
-                        }
-                    } else {
-                        if (authLoggedOutBox) authLoggedOutBox.classList.remove('hidden');
-                        if (authLoggedInBox) authLoggedInBox.classList.add('hidden');
-                        if (authHeaderSection) {
-                            authHeaderSection.classList.add('hidden');
-                            authHeaderSection.classList.remove('flex');
-                        }
-                        if (authPasswordInput) authPasswordInput.value = '';
-                    }
-                    if (window.lucide) lucide.createIcons();
-                }
-
-                function cleanupDatabaseListeners() {
-                    if (typeof questionsListener === 'function') {
-                        try { questionsListener(); } catch (e) { }
-                        questionsListener = null;
-                    }
-                    if (typeof categoriesListener === 'function') {
-                        try { categoriesListener(); } catch (e) { }
-                        categoriesListener = null;
-                    }
-                }
-
-                async function loginUser(email, password) {
-                    if (!auth) {
-                        showToast("Önce Firebase yapılandırmasını kaydedin.", "error");
-                        return;
-                    }
-                    if (!email || !password) {
-                        showToast("Lütfen e-posta ve parola giriniz.", "error");
-                        return;
-                    }
-
-                    if (authLoginBtn) {
-                        authLoginBtn.disabled = true;
-                    }
-                    if (authLoginBtnText) {
-                        authLoginBtnText.textContent = "Giriş Yapılıyor...";
-                    }
-
-                    try {
-                        await signInWithEmailAndPassword(auth, email, password);
-                        showToast("Yönetici girişi başarılı!", "success");
-                        if (authPasswordInput) authPasswordInput.value = '';
-                        if (configPanel && !configPanel.classList.contains('hidden')) {
-                            configPanel.classList.add('hidden');
-                        }
-                    } catch (err) {
-                        console.error("Login failure:", err);
-                        let msg = "Giriş başarısız oldu: " + err.message;
-                        if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
-                            msg = "E-posta veya parola hatalı.";
-                        } else if (err.code === 'auth/user-not-found') {
-                            msg = "Bu e-posta adresiyle kayıtlı kullanıcı bulunamadı.";
-                        } else if (err.code === 'auth/invalid-email') {
-                            msg = "Geçersiz e-posta adresi formatı.";
-                        } else if (err.code === 'auth/too-many-requests') {
-                            msg = "Çok fazla başarısız deneme yapıldı. Lütfen biraz bekleyin.";
-                        } else if (err.code === 'auth/network-request-failed') {
-                            msg = "Ağ bağlantı hatası. İnternetinizi kontrol edin.";
-                        }
-                        showToast(msg, "error");
-                    } finally {
-                        if (authLoginBtn) authLoginBtn.disabled = false;
-                        if (authLoginBtnText) authLoginBtnText.textContent = "Giriş Yap";
-                    }
-                }
-
-                async function logoutUser() {
-                    if (!auth) return;
-                    const confirmed = await appConfirm("Oturumu kapatmak istediğinize emin misiniz?");
-                    if (!confirmed) return;
-
-                    try {
-                        await signOut(auth);
-                        showToast("Oturum kapatıldı.", "info");
-                    } catch (err) {
-                        console.error("Logout failure:", err);
-                        showToast("Çıkış yapılırken bir hata oluştu: " + err.message, "error");
-                    }
-                }
-
-                async function setupFirebase(config) {
-                    if (!config || !config.databaseURL || !config.apiKey) {
-                        updateConnectionBadge(false);
-                        return false;
-                    }
-
-                    try {
-                        cleanupDatabaseListeners();
-                        if (typeof authUnsubscribe === 'function') {
-                            try { authUnsubscribe(); } catch (e) { }
-                            authUnsubscribe = null;
-                        }
-
-                        try {
-                            const currentApp = getApp();
-                            await deleteApp(currentApp);
-                        } catch (e) { }
-
-                        firebaseApp = initializeApp(config);
-                        db = getDatabase(firebaseApp);
-                        auth = getAuth(firebaseApp);
-
-                        try {
-                            await setPersistence(auth, browserLocalPersistence);
-                        } catch (pErr) {
-                            console.warn("Auth persistence error:", pErr);
-                        }
-
-                        authUnsubscribe = onAuthStateChanged(auth, (user) => {
-                            currentUser = user;
-                            updateAuthUI(user);
-
-                            if (user) {
-                                updateConnectionBadge('logged_in');
-                                listenToQuestions();
-                                listenToCategories();
-                            } else {
-                                cleanupDatabaseListeners();
-                                questionsData = {};
-                                questionsIndex = [];
-                                renderQuestionList();
-                                updateConnectionBadge('logged_out');
-                            }
-                        });
-
-                        return true;
-                    } catch (err) {
-                        console.error("Firebase startup failure", err);
-                        updateConnectionBadge(false, "Firebase bağlantısı başarısız oldu: " + err.message);
-                        return false;
-                    }
-                }
-
-                function listenToQuestions() {
-                    if (!db || !currentUser) return;
-
-                    if (typeof questionsListener === 'function') {
-                        try { questionsListener(); } catch (e) { }
-                    }
-
-                    const dbRef = ref(db, 'questions_pool');
-
-                    try {
-                        questionsListener = onValue(dbRef, (snapshot) => {
-                            if (snapshot.exists()) {
-                                questionsData = snapshot.val();
-                                rebuildQuestionsIndex();
-                            } else {
-                                questionsData = {};
-                                rebuildQuestionsIndex();
-                            }
-                            renderQuestionList();
-                        }, (error) => {
-                            console.error("Firebase read error:", error);
-                            showToast("Soru listesi yüklenemedi: " + error.message, "error");
-                        });
-                    } catch (err) {
-                        console.error("Error setting up listener:", err);
-                    }
-                }
-
-                function listenToCategories() {
-                    if (!db || !currentUser) return;
-
-                    if (typeof categoriesListener === 'function') {
-                        try { categoriesListener(); } catch (e) { }
-                    }
-
-                    const catRef = ref(db, 'cms_categories');
-
-                    try {
-                        categoriesListener = onValue(catRef, (snapshot) => {
-                            if (snapshot.exists()) {
-                                const firebaseCats = snapshot.val();
-
-                                if (Array.isArray(firebaseCats) && firebaseCats.length > 0) {
-                                    categoriesCache = firebaseCats;
-                                    localStorage.setItem('cms_categories', JSON.stringify(firebaseCats));
-                                    populateCategoryDropdowns();
-                                    if (!categoryManageList.classList.contains('hidden')) renderCategoryManageList();
-                                }
-                            } else {
-                                // cms_categories yazımı content_version TETİKLEMESİN; yalnızca giriş yapılmışken otomatik ilk yazma çalışsın
-                                if (currentUser) {
-                                    const localCats = loadCategories();
-                                    set(catRef, localCats).catch(err => console.error('Initial category push error:', err));
-                                }
-                            }
-                        }, (error) => {
-                            console.error("Firebase categories read error:", error);
-                        });
-                    } catch (err) {
-                        console.error("Error setting up categories listener:", err);
-                    }
-                }
-
-                function renderQuestionList() {
-                    if (questionsIndex.length === 0 && questionsData && Object.keys(questionsData).length > 0) {
-                        rebuildQuestionsIndex();
-                    }
-                    setupListEventDelegation();
-                    const searchQuery = searchInput ? toTurkishLowerCase(searchInput.value) : '';
-                    const categoryFilter = filterCategory ? filterCategory.value : 'all';
-
-                    const filtered = questionsIndex.filter(item => {
-                        if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
-                        if (!searchQuery) return true;
-                        return item.normQuestion.includes(searchQuery) ||
-                            item.normAnswers.includes(searchQuery) ||
-                            item.normId.includes(searchQuery);
-                    });
-
-                    if (listCountSpan) {
-                        listCountSpan.textContent = `${filtered.length} soru`;
-                    }
-
-                    if (!questionsListContainer) return;
-
-                    if (filtered.length === 0) {
-                        questionsListContainer.innerHTML = `
+    if (filtered.length === 0) {
+        questionsListContainer.innerHTML = `
             <div class="text-center py-20 text-neutral-500 text-sm">
                 <i data-lucide="clipboard-list" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
                 Arama kriterlerine uygun soru bulunamadı.
             </div>
         `;
-                        lucide.createIcons();
-                        return;
-                    }
+        lucide.createIcons();
+        return;
+    }
 
-                    questionsListContainer.innerHTML = filtered.map(generateQuestionCardHTML).join('');
-                    lucide.createIcons();
+    questionsListContainer.innerHTML = filtered.map(generateQuestionCardHTML).join('');
+    lucide.createIcons();
 
-                    if (viewAllModal && !viewAllModal.classList.contains('hidden')) {
-                        renderViewAllQuestionList();
-                    }
-                }
+    if (viewAllModal && !viewAllModal.classList.contains('hidden')) {
+        renderViewAllQuestionList();
+    }
+}
 
-                function startEditQuestion(q) {
-                    isEditMode = true;
-                    editQuestionId = q.id;
-                    editOriginalCategory = q.category;
+function startEditQuestion(q) {
+    isEditMode = true;
+    editQuestionId = q.id;
+    editOriginalCategory = q.category;
 
-                    categorySelect.value = q.category;
-                    questionTextarea.value = q.question;
+    categorySelect.value = q.category;
+    questionTextarea.value = q.question;
 
-                    answersContainer.innerHTML = '';
+    answersContainer.innerHTML = '';
 
-                    const entries = Object.entries(q.acceptable_answers || {});
-                    if (entries.length > 0) {
-                        entries.forEach(([key, list]) => {
-                            const mainAns = key;
-                            const alternatives = (list || []).filter(item => item !== key).join(', ');
-                            addAnswerInput(mainAns, alternatives);
-                        });
-                    } else {
-                        addAnswerInput('', '');
-                    }
+    const entries = Object.entries(q.acceptable_answers || {});
+    if (entries.length > 0) {
+        entries.forEach(([key, list]) => {
+            const mainAns = key;
+            const alternatives = (list || []).filter(item => item !== key).join(', ');
+            addAnswerInput(mainAns, alternatives);
+        });
+    } else {
+        addAnswerInput('', '');
+    }
 
-                    if (formTitle) formTitle.innerHTML = `<i data-lucide="pencil-line" class="w-5 h-5"></i> Soruyu Düzenle`;
-                    if (submitBtnText) submitBtnText.textContent = "Soruyu Güncelle";
-                    if (cancelEditBtn) cancelEditBtn.classList.remove('hidden');
+    if (formTitle) formTitle.innerHTML = `<i data-lucide="pencil-line" class="w-5 h-5"></i> Soruyu Düzenle`;
+    if (submitBtnText) submitBtnText.textContent = "Soruyu Güncelle";
+    if (cancelEditBtn) cancelEditBtn.classList.remove('hidden');
 
-                    questionForm.scrollIntoView({ behavior: 'smooth' });
-                    showToast(`Soru düzenleme moduna alındı (${q.id})`, 'info');
-                    lucide.createIcons();
-                }
+    questionForm.scrollIntoView({ behavior: 'smooth' });
+    showToast(`Soru düzenleme moduna alındı (${q.id})`, 'info');
+    lucide.createIcons();
+}
 
-                function cancelEdit() {
-                    isEditMode = false;
-                    editQuestionId = null;
-                    editOriginalCategory = null;
+function cancelEdit() {
+    isEditMode = false;
+    editQuestionId = null;
+    editOriginalCategory = null;
 
-                    questionForm.reset();
-                    answersContainer.innerHTML = '';
-                    addAnswerInput();
+    questionForm.reset();
+    answersContainer.innerHTML = '';
+    addAnswerInput();
 
-                    if (formTitle) formTitle.innerHTML = `<i data-lucide="plus-circle" class="w-5 h-5"></i> Yeni Soru Ekle`;
-                    if (submitBtnText) submitBtnText.textContent = "Soruyu Veritabanına Gönder";
-                    if (cancelEditBtn) cancelEditBtn.classList.add('hidden');
+    if (formTitle) formTitle.innerHTML = `<i data-lucide="plus-circle" class="w-5 h-5"></i> Yeni Soru Ekle`;
+    if (submitBtnText) submitBtnText.textContent = "Soruyu Veritabanına Gönder";
+    if (cancelEditBtn) cancelEditBtn.classList.add('hidden');
 
-                    lucide.createIcons();
-                }
+    lucide.createIcons();
+}
 
-                if (cancelEditBtn) {
-                    cancelEditBtn.onclick = () => {
-                        cancelEdit();
-                    };
-                }
+if (cancelEditBtn) {
+    cancelEditBtn.onclick = () => {
+        cancelEdit();
+    };
+}
 
-                async function deleteQuestion(category, id) {
-                    if (!db || !currentUser) {
-                        showToast("Soru silmek için önce yönetici girişi yapmalısınız.", "error");
-                        return;
-                    }
-                    const confirmed = await appConfirm("Bu soruyu silmek istediğinize emin misiniz?");
-                    if (!confirmed) {
-                        return;
-                    }
+async function deleteQuestion(category, id) {
+    if (!db || !currentUser) {
+        showToast("Soru silmek için önce yönetici girişi yapmalısınız.", "error");
+        return;
+    }
+    const confirmed = await appConfirm("Bu soruyu silmek istediğinize emin misiniz?");
+    if (!confirmed) {
+        return;
+    }
 
-                    try {
-                        const dbRef = ref(db, `questions_pool/${category}/${id}`);
-                        await remove(dbRef);
-                        showToast("Soru başarıyla silindi.", "success");
+    try {
+        const dbRef = ref(db, `questions_pool/${category}/${id}`);
+        await remove(dbRef);
+        showToast("Soru başarıyla silindi.", "success");
 
-                        // Başarılı silme sonrası içerik sürümünü güncelle (debounced)
-                        bumpContentVersion();
+        // Başarılı silme sonrası içerik sürümünü güncelle (debounced)
+        bumpContentVersion();
 
-                        if (isEditMode && editQuestionId === id) {
-                            cancelEdit();
-                        }
-                    } catch (err) {
-                        console.error("Error deleting question:", err);
-                        showToast("Soru silinirken hata oluştu: " + err.message, "error");
-                    }
-                }
+        if (isEditMode && editQuestionId === id) {
+            cancelEdit();
+        }
+    } catch (err) {
+        console.error("Error deleting question:", err);
+        showToast("Soru silinirken hata oluştu: " + err.message, "error");
+    }
+}
 
-                async function changeCategoryOfQuestion(q) {
-                    if (!db || !currentUser) {
-                        showToast("Kategori değiştirmek için önce yönetici girişi yapmalısınız.", "error");
-                        return;
-                    }
+async function changeCategoryOfQuestion(q) {
+    if (!db || !currentUser) {
+        showToast("Kategori değiştirmek için önce yönetici girişi yapmalısınız.", "error");
+        return;
+    }
 
-                    const cats = loadCategories();
-                    const categoryNames = {};
-                    cats.forEach(c => { categoryNames[c.value] = c.label; });
-                    const currentCatLabel = categoryNames[q.category] || q.category;
+    const cats = loadCategories();
+    const categoryNames = {};
+    cats.forEach(c => { categoryNames[c.value] = c.label; });
+    const currentCatLabel = categoryNames[q.category] || q.category;
 
-                    const optionsHtml = cats
-                        .filter(c => c.value !== q.category)
-                        .map(c => `<option value="${c.value}">${c.label}</option>`)
-                        .join('');
+    const optionsHtml = cats
+        .filter(c => c.value !== q.category)
+        .map(c => `<option value="${c.value}">${c.label}</option>`)
+        .join('');
 
-                    if (!optionsHtml) {
-                        showToast("Taşınacak başka kategori yok. Önce yeni bir kategori ekleyin.", "error");
-                        return;
-                    }
+    if (!optionsHtml) {
+        showToast("Taşınacak başka kategori yok. Önce yeni bir kategori ekleyin.", "error");
+        return;
+    }
 
-                    return new Promise((resolve) => {
-                        modalMessage.textContent = `"${currentCatLabel}" kategorisindeki bu soruyu hangi kategoriye taşımak istiyorsunuz?`;
-                        modalInput.classList.add('hidden');
-                        modalConfirmBtn.textContent = 'Taşı';
+    return new Promise((resolve) => {
+        modalMessage.textContent = `"${currentCatLabel}" kategorisindeki bu soruyu hangi kategoriye taşımak istiyorsunuz?`;
+        modalInput.classList.add('hidden');
+        modalConfirmBtn.textContent = 'Taşı';
 
-                        const tempSelect = document.createElement('select');
-                        tempSelect.className = 'w-full px-4 py-2.5 bg-black border border-neutral-800 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-800/40 focus:border-emerald-700 transition text-sm mb-5 appearance-none cursor-pointer';
-                        tempSelect.innerHTML = `<option value="" disabled selected>Kategori seçin...</option>${optionsHtml}`;
-                        tempSelect.id = 'modal-cat-select';
+        const tempSelect = document.createElement('select');
+        tempSelect.className = 'w-full px-4 py-2.5 bg-black border border-neutral-800 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-800/40 focus:border-emerald-700 transition text-sm mb-5 appearance-none cursor-pointer';
+        tempSelect.innerHTML = `<option value="" disabled selected>Kategori seçin...</option>${optionsHtml}`;
+        tempSelect.id = 'modal-cat-select';
 
-                        modalMessage.after(tempSelect);
-                        showModal();
+        modalMessage.after(tempSelect);
+        showModal();
 
-                        const cleanup = () => {
-                            modalConfirmBtn.onclick = null;
-                            modalCancelBtn.onclick = null;
-                            modalBackdrop.onclick = null;
-                            tempSelect.remove();
-                            hideModal();
-                        };
+        const cleanup = () => {
+            modalConfirmBtn.onclick = null;
+            modalCancelBtn.onclick = null;
+            modalBackdrop.onclick = null;
+            tempSelect.remove();
+            hideModal();
+        };
 
-                        modalConfirmBtn.onclick = async () => {
-                            const newCategory = tempSelect.value;
-                            if (!newCategory) {
-                                showToast("Lütfen bir kategori seçin.", "error");
-                                return;
-                            }
-                            cleanup();
+        modalConfirmBtn.onclick = async () => {
+            const newCategory = tempSelect.value;
+            if (!newCategory) {
+                showToast("Lütfen bir kategori seçin.", "error");
+                return;
+            }
+            cleanup();
 
-                            try {
-                                const newCatLabel = categoryNames[newCategory] || newCategory;
+            try {
+                const newCatLabel = categoryNames[newCategory] || newCategory;
 
-                                const questionData = {
-                                    category: newCatLabel,
-                                    question: q.question,
-                                    acceptable_answers: q.acceptable_answers || {}
-                                };
-                                const newRef = ref(db, `questions_pool/${newCategory}/${q.id}`);
-                                await set(newRef, questionData);
-
-                                const oldRef = ref(db, `questions_pool/${q.category}/${q.id}`);
-                                await remove(oldRef);
-
-                                // Taşıma işlemi tamamlandıktan sonra sürümü güncelle (debounced)
-                                bumpContentVersion();
-
-                                showToast(`Soru "${newCatLabel}" kategorisine taşındı.`, 'success');
-
-                                if (isEditMode && editQuestionId === q.id) {
-                                    cancelEdit();
-                                }
-                            } catch (err) {
-                                console.error("Error moving question:", err);
-                                showToast("Soru taşınırken hata oluştu: " + err.message, "error");
-                            }
-                            resolve();
-                        };
-
-                        modalCancelBtn.onclick = () => { cleanup(); resolve(); };
-                        modalBackdrop.onclick = () => { cleanup(); resolve(); };
-                    });
-                }
-
-                toggleConfigBtn.onclick = () => {
-                    configPanel.classList.toggle('hidden');
+                const questionData = {
+                    category: newCatLabel,
+                    question: q.question,
+                    acceptable_answers: q.acceptable_answers || {}
                 };
-                closeConfigBtn.onclick = () => {
-                    configPanel.classList.add('hidden');
-                };
+                const newRef = ref(db, `questions_pool/${newCategory}/${q.id}`);
+                await set(newRef, questionData);
 
-                resetConfigBtn.onclick = async (e) => {
-                    if (e) e.preventDefault();
-                    const confirmed = await appConfirm("Firebase yapılandırma verilerini sıfırlamak istediğinize emin misiniz?");
-                    if (confirmed) {
-                        if (auth && currentUser) {
-                            try { await signOut(auth); } catch (e) { }
-                        }
-                        cleanupDatabaseListeners();
-                        localStorage.removeItem('firebase_cms_config');
-                        configForm.reset();
-                        db = null;
-                        auth = null;
-                        firebaseApp = null;
-                        currentUser = null;
+                const oldRef = ref(db, `questions_pool/${q.category}/${q.id}`);
+                await remove(oldRef);
 
-                        questionsData = {};
-                        rebuildQuestionsIndex();
-                        renderQuestionList();
+                // Taşıma işlemi tamamlandıktan sonra sürümü güncelle (debounced)
+                bumpContentVersion();
 
-                        updateAuthUI(null);
-                        updateConnectionBadge(false, "Firebase ayarları temizlendi.");
-                    }
-                };
+                showToast(`Soru "${newCatLabel}" kategorisine taşındı.`, 'success');
 
-                migrateDbBtn.onclick = async (e) => {
-                    if (e) e.preventDefault();
+                if (isEditMode && editQuestionId === q.id) {
+                    cancelEdit();
+                }
+            } catch (err) {
+                console.error("Error moving question:", err);
+                showToast("Soru taşınırken hata oluştu: " + err.message, "error");
+            }
+            resolve();
+        };
 
-                    if (!isFirebaseConnected || !db || !currentUser) {
-                        showToast("Firebase veritabanı bağlı değil veya yönetici girişi yapılmamış! Önce giriş yapmalısınız.", "error");
-                        return;
-                    }
+        modalCancelBtn.onclick = () => { cleanup(); resolve(); };
+        modalBackdrop.onclick = () => { cleanup(); resolve(); };
+    });
+}
 
-                    const confirmed = await appConfirm("Eski soruları yeni şemaya senkronize etmek istediğinize emin misiniz?");
-                    if (!confirmed) return;
+toggleConfigBtn.onclick = () => {
+    configPanel.classList.toggle('hidden');
+};
+closeConfigBtn.onclick = () => {
+    configPanel.classList.add('hidden');
+};
 
-                    migrateDbBtn.disabled = true;
-                    migrateDbBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                    const origText = migrateDbBtn.innerHTML;
-                    migrateDbBtn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin mr-1"></i> Göç ettiriliyor...`;
-                    lucide.createIcons();
+resetConfigBtn.onclick = async (e) => {
+    if (e) e.preventDefault();
+    const confirmed = await appConfirm("Firebase yapılandırma verilerini sıfırlamak istediğinize emin misiniz?");
+    if (confirmed) {
+        if (auth && currentUser) {
+            try { await signOut(auth); } catch (e) { }
+        }
+        cleanupDatabaseListeners();
+        localStorage.removeItem('firebase_cms_config');
+        configForm.reset();
+        db = null;
+        auth = null;
+        firebaseApp = null;
+        currentUser = null;
 
-                    try {
-                        const snapshot = await get(ref(db, 'questions_pool'));
-                        if (!snapshot.exists()) {
-                            showToast("Veritabanında soru havuzu bulunamadı.", "info");
-                            return;
-                        }
+        questionsData = {};
+        rebuildQuestionsIndex();
+        renderQuestionList();
 
-                        const pool = snapshot.val();
-                        let migratedCount = 0;
+        updateAuthUI(null);
+        updateConnectionBadge(false, "Firebase ayarları temizlendi.");
+    }
+};
 
-                        for (const categoryId in pool) {
-                            const categoryObj = pool[categoryId];
-                            for (const questionId in categoryObj) {
-                                const qData = categoryObj[questionId];
+migrateDbBtn.onclick = async (e) => {
+    if (e) e.preventDefault();
 
-                                const hasCorrectAnswer = 'correctAnswer' in qData;
-                                const hasAnswers = 'answers' in qData;
-                                const isAcceptableArray = qData.acceptable_answers && Array.isArray(qData.acceptable_answers);
-                                const isAcceptedArray = qData.accepted_answers && Array.isArray(qData.accepted_answers);
+    if (!isFirebaseConnected || !db || !currentUser) {
+        showToast("Firebase veritabanı bağlı değil veya yönetici girişi yapılmamış! Önce giriş yapmalısınız.", "error");
+        return;
+    }
 
-                                if (hasCorrectAnswer || hasAnswers || isAcceptableArray || isAcceptedArray) {
-                                    const acceptableAnswersMap = migrateQuestionToMap(qData);
+    const confirmed = await appConfirm("Eski soruları yeni şemaya senkronize etmek istediğinize emin misiniz?");
+    if (!confirmed) return;
 
-                                    const migratedData = {
-                                        category: qData.category || categoryId,
-                                        question: qData.question || '',
-                                        acceptable_answers: acceptableAnswersMap
-                                    };
+    migrateDbBtn.disabled = true;
+    migrateDbBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    const origText = migrateDbBtn.innerHTML;
+    migrateDbBtn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin mr-1"></i> Göç ettiriliyor...`;
+    lucide.createIcons();
 
-                                    await set(ref(db, `questions_pool/${categoryId}/${questionId}`), migratedData);
-                                    migratedCount++;
-                                }
-                            }
-                        }
+    try {
+        const snapshot = await get(ref(db, 'questions_pool'));
+        if (!snapshot.exists()) {
+            showToast("Veritabanında soru havuzu bulunamadı.", "info");
+            return;
+        }
 
-                        if (migratedCount > 0) {
-                            // Toplu göç işlemi sonunda tek sefer içerik sürümünü artır
-                            await bumpContentVersion(true);
-                        }
+        const pool = snapshot.val();
+        let migratedCount = 0;
 
-                        showToast(`${migratedCount} eski soru yeni Map şemasına başarıyla göç ettirildi!`, "success");
-                    } catch (err) {
-                        console.error("Migration failed:", err);
-                        showToast("Veritabanı göç ettirilirken hata oluştu: " + err.message, "error");
-                    } finally {
-                        migrateDbBtn.disabled = false;
-                        migrateDbBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                        migrateDbBtn.innerHTML = origText;
-                        lucide.createIcons();
-                    }
-                };
+        for (const categoryId in pool) {
+            const categoryObj = pool[categoryId];
+            for (const questionId in categoryObj) {
+                const qData = categoryObj[questionId];
 
-                configForm.onsubmit = async (e) => {
-                    e.preventDefault();
-                    const config = {
-                        apiKey: document.getElementById('cfg-apiKey').value.trim(),
-                        authDomain: document.getElementById('cfg-authDomain').value.trim(),
-                        databaseURL: document.getElementById('cfg-databaseURL').value.trim(),
-                        projectId: document.getElementById('cfg-projectId').value.trim(),
-                        storageBucket: document.getElementById('cfg-storageBucket').value.trim(),
-                        appId: document.getElementById('cfg-appId').value.trim()
+                const hasCorrectAnswer = 'correctAnswer' in qData;
+                const hasAnswers = 'answers' in qData;
+                const isAcceptableArray = qData.acceptable_answers && Array.isArray(qData.acceptable_answers);
+                const isAcceptedArray = qData.accepted_answers && Array.isArray(qData.accepted_answers);
+
+                if (hasCorrectAnswer || hasAnswers || isAcceptableArray || isAcceptedArray) {
+                    const acceptableAnswersMap = migrateQuestionToMap(qData);
+
+                    const migratedData = {
+                        category: qData.category || categoryId,
+                        question: qData.question || '',
+                        acceptable_answers: acceptableAnswersMap
                     };
 
-                    if (!config.apiKey || !config.databaseURL) {
-                        showToast("Lütfen en az API Key ve Database URL alanlarını doldurun.", "error");
-                        return;
-                    }
-
-                    localStorage.setItem('firebase_cms_config', JSON.stringify(config));
-                    const success = await setupFirebase(config);
-                    if (success) {
-                        if (!currentUser) {
-                            showToast("Firebase yapılandırması kaydedildi. Lütfen şimdi yönetici hesabınızla giriş yapın.", "info");
-                            if (authEmailInput) authEmailInput.focus();
-                        } else {
-                            configPanel.classList.add('hidden');
-                        }
-                    }
-                };
-
-                // Auth Form Listeners
-                if (authLoginForm) {
-                    authLoginForm.onsubmit = async (e) => {
-                        e.preventDefault();
-                        const email = authEmailInput.value.trim();
-                        const password = authPasswordInput.value;
-                        await loginUser(email, password);
-                    };
+                    await set(ref(db, `questions_pool/${categoryId}/${questionId}`), migratedData);
+                    migratedCount++;
                 }
+            }
+        }
 
-                if (headerLogoutBtn) {
-                    headerLogoutBtn.onclick = () => logoutUser();
-                }
+        if (migratedCount > 0) {
+            // Toplu göç işlemi sonunda tek sefer içerik sürümünü artır
+            await bumpContentVersion(true);
+        }
 
-                if (panelLogoutBtn) {
-                    panelLogoutBtn.onclick = () => logoutUser();
-                }
+        showToast(`${migratedCount} eski soru yeni Map şemasına başarıyla göç ettirildi!`, "success");
+    } catch (err) {
+        console.error("Migration failed:", err);
+        showToast("Veritabanı göç ettirilirken hata oluştu: " + err.message, "error");
+    } finally {
+        migrateDbBtn.disabled = false;
+        migrateDbBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        migrateDbBtn.innerHTML = origText;
+        lucide.createIcons();
+    }
+};
 
-                // Havuzu Doğrula Butonu (Canlı questions_pool salt okunur denetim)
-                if (validatePoolBtn) {
-                    validatePoolBtn.onclick = async () => {
-                        if (!db || !currentUser) {
-                            showToast("Havuzu doğrulamak için önce yönetici girişi yapmalısınız.", "error");
-                            return;
-                        }
+configForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const config = {
+        apiKey: document.getElementById('cfg-apiKey').value.trim(),
+        authDomain: document.getElementById('cfg-authDomain').value.trim(),
+        databaseURL: document.getElementById('cfg-databaseURL').value.trim(),
+        projectId: document.getElementById('cfg-projectId').value.trim(),
+        storageBucket: document.getElementById('cfg-storageBucket').value.trim(),
+        appId: document.getElementById('cfg-appId').value.trim()
+    };
 
-                        const origHTML = validatePoolBtn.innerHTML;
-                        validatePoolBtn.disabled = true;
-                        validatePoolBtn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-emerald-400"></i><span>Doğrulanıyor...</span>`;
-                        if (window.lucide) lucide.createIcons();
+    if (!config.apiKey || !config.databaseURL) {
+        showToast("Lütfen en az API Key ve Database URL alanlarını doldurun.", "error");
+        return;
+    }
 
-                        try {
-                            const snapshot = await get(ref(db, 'questions_pool'));
-                            const livePool = snapshot.exists() ? snapshot.val() : {};
-                            const result = validateQuestionPool(livePool);
+    localStorage.setItem('firebase_cms_config', JSON.stringify(config));
+    const success = await setupFirebase(config);
+    if (success) {
+        if (!currentUser) {
+            showToast("Firebase yapılandırması kaydedildi. Lütfen şimdi yönetici hesabınızla giriş yapın.", "info");
+            if (authEmailInput) authEmailInput.focus();
+        } else {
+            configPanel.classList.add('hidden');
+        }
+    }
+};
 
-                            const renderItems = (items, isError) => items.map((item, idx) => `
+// Auth Form Listeners
+if (authLoginForm) {
+    authLoginForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const email = authEmailInput.value.trim();
+        const password = authPasswordInput.value;
+        await loginUser(email, password);
+    };
+}
+
+if (headerLogoutBtn) {
+    headerLogoutBtn.onclick = () => logoutUser();
+}
+
+if (panelLogoutBtn) {
+    panelLogoutBtn.onclick = () => logoutUser();
+}
+
+// Havuzu Doğrula Butonu (Canlı questions_pool salt okunur denetim)
+if (validatePoolBtn) {
+    validatePoolBtn.onclick = async () => {
+        if (!db || !currentUser) {
+            showToast("Havuzu doğrulamak için önce yönetici girişi yapmalısınız.", "error");
+            return;
+        }
+
+        const origHTML = validatePoolBtn.innerHTML;
+        validatePoolBtn.disabled = true;
+        validatePoolBtn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-emerald-400"></i><span>Doğrulanıyor...</span>`;
+        validatePoolBtn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Doğrulanıyor...</span>`;
+        if (window.lucide) lucide.createIcons();
+
+        try {
+            const snapshot = await get(ref(db, 'questions_pool'));
+            const livePool = snapshot.exists() ? snapshot.val() : {};
+            const result = validateQuestionPool(livePool);
+
+            const renderItems = (items, isError) => items.map((item, idx) => `
                 <div class="p-2 bg-neutral-900 border ${isError ? 'border-red-900/30' : 'border-amber-900/30'} rounded-lg space-y-0.5">
                     <div class="flex items-center justify-between text-[10px] text-neutral-400">
                         <span class="${isError ? 'text-red-400' : 'text-amber-400'} font-bold">${idx + 1}. [${escapeHtml(item.category)}]${item.key ? ` · ${escapeHtml(item.key)}` : ''}</span>
@@ -2229,7 +2230,7 @@ async function importBackupData(file) {
                 </div>
             `).join('');
 
-                            const reportHtml = `
+            const reportHtml = `
             <div class="space-y-3 text-left">
                 <div class="p-3 bg-neutral-950/70 border border-neutral-800 rounded-xl space-y-1.5">
                     <div class="flex items-center justify-between text-xs">
@@ -2268,577 +2269,578 @@ async function importBackupData(file) {
                 </div>` : ''}
             </div>`;
 
-                            await appAlert(reportHtml, true, true);
-                        } catch (err) {
-                            console.error('Live pool validation error:', err);
-                            showToast('Havuz doğrulanırken hata oluştu: ' + err.message, 'error');
-                        } finally {
-                            validatePoolBtn.disabled = false;
-                            validatePoolBtn.innerHTML = origHTML;
-                            if (window.lucide) lucide.createIcons();
-                        }
-                    };
-                }
-
-                // Oyuna Yansıt Butonu (Header Sync Button)
-                if (syncGameBtn) {
-                    syncGameBtn.onclick = async () => {
-                        if (!db || !currentUser) {
-                            showToast("Oyuna yansıtmak için önce yönetici girişi yapmalısınız.", "error");
-                            return;
-                        }
-
-                        const origHTML = syncGameBtn.innerHTML;
-                        syncGameBtn.disabled = true;
-                        syncGameBtn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-amber-400"></i><span>Yansıtılıyor...</span>`;
-                        if (window.lucide) lucide.createIcons();
-
-                        try {
-                            const success = await bumpContentVersion(true);
-                            if (success) {
-                                showToast("İçerik sürümü başarıyla güncellendi (Oyuna yansıtıldı).", "success");
-                            }
-                        } finally {
-                            syncGameBtn.disabled = false;
-                            syncGameBtn.innerHTML = origHTML;
-                            if (window.lucide) lucide.createIcons();
-                        }
-                    };
-                }
-
-                let answerCounter = 0;
-
-                function getPlaceholderForCategory() {
-                    const cat = categorySelect.value;
-                    if (!cat || !PLACEHOLDERS[cat]) return "Bir cevap alternatifi yazın...";
-                    const list = PLACEHOLDERS[cat];
-                    return list[Math.floor(Math.random() * list.length)];
-                }
-
-                function addAnswerInput(value = '', altValue = '', scrollToView = false) {
-                    answerCounter++;
-                    const answerId = `ans_${Date.now()}_${answerCounter}`;
-
-                    const itemContainer = document.createElement('div');
-                    itemContainer.id = answerId;
-                    itemContainer.className = "flex flex-col gap-2 bg-neutral-950/40 border border-neutral-900 rounded-2xl p-3 transition-all duration-300 ease-out transform scale-95 opacity-0 translate-y-2";
-
-                    const mainRow = document.createElement('div');
-                    mainRow.className = "flex items-center gap-2.5";
-
-                    const numSpan = document.createElement('span');
-                    numSpan.className = "text-xs font-bold text-neutral-500 w-5 text-center answer-num-index";
-
-                    const input = document.createElement('input');
-                    input.type = "text";
-                    input.required = true;
-                    input.value = value;
-                    input.placeholder = getPlaceholderForCategory();
-                    input.setAttribute('data-answer', 'true');
-                    input.className = "flex-1 px-4 py-2.5 bg-black border border-neutral-800 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-800/40 focus:border-emerald-700 transition placeholder-neutral-600 text-sm";
-
-                    const altBtn = document.createElement('button');
-                    altBtn.type = "button";
-                    altBtn.className = "p-2.5 bg-black hover:bg-neutral-800 border border-neutral-800 text-neutral-400 hover:text-emerald-400 rounded-xl transition cursor-pointer flex items-center justify-center shrink-0 w-10 h-10";
-                    altBtn.title = "Alternatif Cevaplar Ekle/Düzenle";
-                    altBtn.innerHTML = `<i data-lucide="git-branch" class="w-4.5 h-4.5"></i>`;
-
-                    const deleteBtn = document.createElement('button');
-                    deleteBtn.type = "button";
-                    deleteBtn.className = "p-2.5 bg-black hover:bg-red-950/20 border border-neutral-800 hover:border-red-900/40 text-neutral-500 hover:text-red-400 rounded-xl transition cursor-pointer flex items-center justify-center shrink-0";
-                    deleteBtn.innerHTML = `<i data-lucide="x" class="w-4.5 h-4.5"></i>`;
-                    deleteBtn.onclick = () => {
-                        removeAnswerInput(answerId);
-                    };
-
-                    const altRow = document.createElement('div');
-                    altRow.className = "pl-7 transition-all duration-200 hidden";
-
-                    const altInput = document.createElement('input');
-                    altInput.type = "text";
-                    altInput.value = altValue;
-                    altInput.placeholder = "Alternatifleri virgülle ayırarak yazın (Örn: Polat, polatalemdar)";
-                    altInput.setAttribute('data-alternatives', 'true');
-                    altInput.className = "w-full px-4 py-2 bg-neutral-950 border border-neutral-850 rounded-xl text-xs text-neutral-300 focus:outline-none focus:ring-2 focus:ring-emerald-800/40 focus:border-emerald-800/60 transition placeholder-neutral-700";
-
-                    if (altValue) {
-                        altRow.classList.remove('hidden');
-                        altBtn.classList.remove('text-neutral-400', 'border-neutral-800', 'bg-black', 'hover:bg-neutral-800');
-                        altBtn.classList.add('text-black', 'bg-emerald-500', 'hover:bg-emerald-400', 'border-emerald-500');
-                    }
-
-                    altBtn.onclick = () => {
-                        const isHidden = altRow.classList.toggle('hidden');
-                        if (!isHidden) {
-                            altInput.focus();
-                        }
-                    };
-
-                    input.addEventListener('keydown', (e) => {
-                        if (e.key === 'Enter') {
-                            e.preventDefault();
-                            checkDuplicateAnswers();
-                            addAnswerInput('', '', true);
-                        } else if (e.key === 'Control' || (e.key === 'Enter' && e.ctrlKey)) {
-                            e.preventDefault();
-                            altRow.classList.remove('hidden');
-                            altBtn.classList.remove('text-neutral-400', 'border-neutral-800', 'bg-black', 'hover:bg-neutral-800');
-                            altBtn.classList.add('text-black', 'bg-emerald-500', 'hover:bg-emerald-400', 'border-emerald-500');
-                            altInput.focus();
-                        }
-                    });
-
-                    altInput.addEventListener('keydown', (e) => {
-                        if (e.key === 'Enter') {
-                            e.preventDefault();
-                            checkDuplicateAnswers();
-                            addAnswerInput('', '', true);
-                        }
-                    });
-
-                    altInput.addEventListener('input', () => {
-                        const hasContent = altInput.value.trim() !== '';
-                        if (hasContent) {
-                            altBtn.classList.remove('text-neutral-400', 'border-neutral-800', 'bg-black', 'hover:bg-neutral-800');
-                            altBtn.classList.add('text-black', 'bg-emerald-500', 'hover:bg-emerald-400', 'border-emerald-500');
-                        } else {
-                            altBtn.classList.add('text-neutral-400', 'border-neutral-800', 'bg-black', 'hover:bg-neutral-800');
-                            altBtn.classList.remove('text-black', 'bg-emerald-500', 'hover:bg-emerald-400', 'border-emerald-500');
-                        }
-                        checkDuplicateAnswers();
-                    });
-
-                    mainRow.appendChild(numSpan);
-                    mainRow.appendChild(input);
-                    mainRow.appendChild(altBtn);
-                    mainRow.appendChild(deleteBtn);
-
-                    altRow.appendChild(altInput);
-
-                    itemContainer.appendChild(mainRow);
-                    itemContainer.appendChild(altRow);
-
-                    answersContainer.appendChild(itemContainer);
-
-                    setTimeout(() => {
-                        itemContainer.classList.remove('scale-95', 'opacity-0', 'translate-y-2');
-                        itemContainer.classList.add('scale-100', 'opacity-100', 'translate-y-0');
-                        reindexAnswers();
-                        lucide.createIcons();
-
-                        if (scrollToView) {
-                            input.focus({ preventScroll: true });
-
-                            setTimeout(() => {
-                                answersContainer.scrollTop = answersContainer.scrollHeight + 100;
-                            }, 50);
-                        }
-                    }, 15);
-                }
-
-                function removeAnswerInput(id) {
-                    const div = document.getElementById(id);
-                    if (!div) return;
-
-                    div.classList.remove('scale-100', 'opacity-100', 'translate-y-0');
-                    div.classList.add('scale-95', 'opacity-0', 'translate-y-2');
-
-                    setTimeout(() => {
-                        div.remove();
-                        reindexAnswers();
-                    }, 250);
-                }
-
-                function reindexAnswers() {
-                    const indexSpans = document.querySelectorAll('.answer-num-index');
-                    indexSpans.forEach((span, idx) => {
-                        span.textContent = idx + 1;
-                    });
-                }
-
-                function checkDuplicateAnswers() {
-                    const itemContainers = answersContainer.querySelectorAll('.flex-col');
-                    let hasGlobalDuplicate = false;
-
-                    itemContainers.forEach(container => {
-                        const mainInp = container.querySelector('input[data-answer]');
-                        const altInp = container.querySelector('input[data-alternatives]');
-                        if (mainInp) clearInputError(mainInp);
-                        if (altInp) clearInputError(altInp);
-                    });
-
-                    const seenAnswers = new Map(); // tracks where we saw each value
-
-                    itemContainers.forEach((container) => {
-                        const mainInp = container.querySelector('input[data-answer]');
-                        const altInp = container.querySelector('input[data-alternatives]');
-
-                        if (!mainInp) return;
-
-                        const mainVal = toTurkishLowerCase(mainInp.value.trim());
-                        if (mainVal) {
-                            if (seenAnswers.has(mainVal)) {
-                                markInputError(mainInp);
-                                markInputError(seenAnswers.get(mainVal));
-                                hasGlobalDuplicate = true;
-                            } else {
-                                seenAnswers.set(mainVal, mainInp);
-                            }
-                        }
-
-                        if (altInp) {
-                            const altVal = altInp.value.trim();
-                            if (altVal) {
-                                const parts = altVal.split(',');
-                                const localSeen = new Set();
-                                parts.forEach(part => {
-                                    const val = toTurkishLowerCase(part.trim());
-                                    if (!val) return;
-
-                                    if (val === mainVal) {
-                                        return;
-                                    }
-
-                                    if (localSeen.has(val)) {
-                                        markInputError(altInp);
-                                        hasGlobalDuplicate = true;
-                                    } else {
-                                        localSeen.add(val);
-                                    }
-
-                                    if (seenAnswers.has(val)) {
-                                        markInputError(altInp);
-                                        markInputError(seenAnswers.get(val));
-                                        hasGlobalDuplicate = true;
-                                    } else {
-                                        seenAnswers.set(val, altInp);
-                                    }
-                                });
-                            }
-                        }
-                    });
-
-                    return hasGlobalDuplicate;
-                }
-
-                function markInputError(inputEl) {
-                    inputEl.style.borderColor = 'rgba(239, 68, 68, 0.6)';
-                    inputEl.style.boxShadow = '0 0 0 2px rgba(239, 68, 68, 0.15)';
-                    inputEl.style.animation = 'shake 0.3s ease';
-                }
-
-                function clearInputError(inputEl) {
-                    inputEl.style.borderColor = '';
-                    inputEl.style.boxShadow = '';
-                    inputEl.style.animation = '';
-                }
-
-                answersContainer.addEventListener('input', (e) => {
-                    if (e.target && (e.target.matches('input[data-answer]') || e.target.matches('input[data-alternatives]'))) {
-                        checkDuplicateAnswers();
-                    }
-                });
-
-                addAnswerBtn.onclick = () => {
-                    addAnswerInput('', '', true);
-                };
-
-                categorySelect.onchange = () => {
-                    const inputs = answersContainer.querySelectorAll('input[data-answer]');
-                    inputs.forEach(input => {
-                        if (!input.value) {
-                            input.placeholder = getPlaceholderForCategory();
-                        }
-                    });
-                };
-
-                questionForm.onsubmit = async (e) => {
-                    e.preventDefault();
-
-                    if (!db || !currentUser) {
-                        showToast("Firebase veritabanı bağlı değil veya yönetici girişi yapılmamış! Lütfen önce giriş yapın.", "error");
-                        configPanel.classList.remove('hidden');
-                        configPanel.scrollIntoView({ behavior: 'smooth' });
-                        return;
-                    }
-
-                    if (checkDuplicateAnswers()) {
-                        showToast("Lütfen mükerrer (aynı) cevapları veya alternatifleri düzeltin.", "error");
-                        return;
-                    }
-
-                    const kategori = categorySelect.value;
-                    const soruMetni = questionTextarea.value.trim();
-
-                    const itemContainers = answersContainer.querySelectorAll('.flex-col');
-                    const acceptableAnswersMap = {};
-                    let hasAnswers = false;
-
-                    itemContainers.forEach(container => {
-                        const mainInp = container.querySelector('input[data-answer]');
-                        const altInp = container.querySelector('input[data-alternatives]');
-                        if (!mainInp) return;
-
-                        const mainVal = mainInp.value.trim();
-                        if (!mainVal) return;
-
-                        const key = toTurkishLowerCase(mainVal);
-                        const list = [key];
-
-                        if (altInp) {
-                            const altVal = altInp.value.trim();
-                            if (altVal) {
-                                altVal.split(',').forEach(part => {
-                                    const normPart = toTurkishLowerCase(part.trim());
-                                    if (normPart && !list.includes(normPart)) {
-                                        list.push(normPart);
-                                    }
-                                });
-                            }
-                        }
-
-                        acceptableAnswersMap[key] = list;
-                        hasAnswers = true;
-                    });
-
-                    if (!kategori) {
-                        showToast("Lütfen bir kategori seçin.", "error");
-                        return;
-                    }
-                    if (!soruMetni) {
-                        showToast("Lütfen soru metnini yazın.", "error");
-                        return;
-                    }
-                    if (!hasAnswers) {
-                        showToast("Lütfen en az bir kabul edilen cevap girin.", "error");
-                        return;
-                    }
-
-                    submitBtn.disabled = true;
-                    submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
-                    submitSpinner.classList.remove('hidden');
-                    submitBtnText.textContent = isEditMode ? "Soruyu Güncelliyor..." : "Soruyu Firebase'e Gönderiyor...";
-
-                    try {
-                        const selectedCatObj = loadCategories().find(c => c.value === kategori);
-                        const categoryLabel = selectedCatObj ? selectedCatObj.label : kategori;
-
-                        const questionData = {
-                            category: categoryLabel,
-                            question: soruMetni,
-                            acceptable_answers: acceptableAnswersMap
-                        };
-
-                        if (isEditMode) {
-                            const oldPath = `questions_pool/${editOriginalCategory}/${editQuestionId}`;
-                            const newPath = `questions_pool/${kategori}/${editQuestionId}`;
-
-                            if (editOriginalCategory !== kategori) {
-                                await set(ref(db, newPath), questionData);
-                                await remove(ref(db, oldPath));
-                            } else {
-                                await set(ref(db, oldPath), questionData);
-                            }
-
-                            // Soru güncellendiğinde içerik sürümünü güncelle (debounced 1.5 sn)
-                            bumpContentVersion();
-
-                            showToast("Soru başarıyla güncellendi!", "success");
-                            cancelEdit();
-                        } else {
-                            const timestamp = Date.now();
-                            const soruId = `q_${timestamp}`;
-                            const dbRef = ref(db, `questions_pool/${kategori}/${soruId}`);
-
-                            await set(dbRef, questionData);
-
-                            // Yeni soru eklendiğinde içerik sürümünü güncelle (debounced 1.5 sn)
-                            bumpContentVersion();
-
-                            showToast("Soru başarıyla kaydedildi!", "success");
-
-                            questionForm.reset();
-                            answersContainer.innerHTML = '';
-                            addAnswerInput();
-                        }
-                    } catch (err) {
-                        console.error("Database save failure:", err);
-                        showToast(`Soru kaydedilirken hata oluştu: ${err.message}`, "error");
-                    } finally {
-
-                        submitBtn.disabled = false;
-                        submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
-                        submitSpinner.classList.add('hidden');
-                        submitBtnText.textContent = isEditMode ? "Soruyu Güncelle" : "Soruyu Veritabanına Gönder";
-                    }
-                };
-
-                if (searchInput) {
-                    searchInput.oninput = debounce(() => {
-                        renderQuestionList();
-                    }, 120);
-                }
-
-                if (filterCategory) {
-                    filterCategory.onchange = () => {
-                        renderQuestionList();
-                    };
-                }
-
-                if (viewAllQuestionsBtn) {
-                    viewAllQuestionsBtn.onclick = () => {
-                        openViewAllModal();
-                    };
-                }
-
-                if (viewAllCloseBtn) {
-                    viewAllCloseBtn.onclick = () => {
-                        closeViewAllModal();
-                    };
-                }
-
-                if (viewAllBackdrop) {
-                    viewAllBackdrop.onclick = () => {
-                        closeViewAllModal();
-                    };
-                }
-
-                if (viewAllSearchQuestionInput) {
-                    viewAllSearchQuestionInput.oninput = debounce(() => {
-                        renderViewAllQuestionList();
-                    }, 120);
-                }
-
-                if (viewAllSearchAnswerInput) {
-                    viewAllSearchAnswerInput.oninput = debounce(() => {
-                        renderViewAllQuestionList();
-                    }, 120);
-                }
-
-                if (viewAllFilterCategory) {
-                    viewAllFilterCategory.onchange = () => {
-                        renderViewAllQuestionList();
-                    };
-                }
-
-                if (exportBackupBtn) {
-                    exportBackupBtn.onclick = () => exportBackupData();
-                }
-
-                if (openCustomExportBtn) {
-                    openCustomExportBtn.onclick = () => openCustomExportModal();
-                }
-
-                if (closeCustomExportModalBtn) {
-                    closeCustomExportModalBtn.onclick = () => closeCustomExportModal();
-                }
-
-                if (closeCustomExportModalCancelBtn) {
-                    closeCustomExportModalCancelBtn.onclick = () => closeCustomExportModal();
-                }
-
-                if (customExportBackdrop) {
-                    customExportBackdrop.onclick = () => closeCustomExportModal();
-                }
-
-                if (tabBtnRange) {
-                    tabBtnRange.onclick = () => switchCustomExportTab('range');
-                }
-
-                if (tabBtnManual) {
-                    tabBtnManual.onclick = () => switchCustomExportTab('manual');
-                }
-
-                if (startCustomExportBtn) {
-                    startCustomExportBtn.onclick = () => startCustomExport();
-                }
-
-                document.querySelectorAll('input[name="custom-export-mode"]').forEach(radio => {
-                    radio.addEventListener('change', () => updateCustomExportPreviewCount());
-                });
-
-                [customExportLastNVal, customExportFirstNVal].forEach(inputEl => {
-                    if (inputEl) {
-                        inputEl.addEventListener('input', () => updateCustomExportPreviewCount());
-                    }
-                });
-
-                if (customExportSearchInput) {
-                    customExportSearchInput.addEventListener('input', debounce(() => {
-                        renderCustomExportQuestionsList();
-                    }, 120));
-                }
-
-                if (customExportSelectAllBtn) {
-                    customExportSelectAllBtn.onclick = () => {
-                        const filterText = toTurkishLowerCase(customExportSearchInput ? customExportSearchInput.value : '');
-                        if (!filterText) return;
-
-                        const filtered = customExportQuestionsCache.filter(q => {
-                            const questionText = q.normQuestion || '';
-                            const categoryText = toTurkishLowerCase(q.categoryLabel || q.category || '');
-                            const answersText = q.normAnswers || '';
-                            const idText = q.normId || '';
-
-                            return questionText.includes(filterText) || categoryText.includes(filterText) || answersText.includes(filterText) || idText.includes(filterText);
-                        });
-
-                        filtered.forEach(q => selectedCustomQuestionIds.add(q.id));
-
-                        if (customExportSelectedCount) {
-                            customExportSelectedCount.textContent = selectedCustomQuestionIds.size;
-                        }
-                        renderCustomExportQuestionsList();
-                        updateCustomExportPreviewCount();
-                    };
-                }
-
-                if (importBackupInput) {
-                    importBackupInput.onchange = (e) => {
-                        const file = e.target.files && e.target.files[0];
-                        if (file) {
-                            importBackupData(file);
-
-                            importBackupInput.value = '';
-                        }
-                    };
-                }
-
-                    async function initApp() {
-                        const activeConfig = loadConfigFromStorage();
-                        if (activeConfig) {
-                            await setupFirebase(activeConfig);
-                        } else {
-                            updateConnectionBadge(false);
-                            configPanel.classList.remove('hidden');
-                        }
-
-                        addAnswerInput();
-
-                        document.addEventListener('click', () => {
-                            document.querySelectorAll('.alt-popover').forEach(p => {
-                                p.classList.add('hidden', 'scale-95', 'opacity-0');
-                                p.classList.remove('scale-100', 'opacity-100');
-                            });
-                        });
-
-                        window.addEventListener('keydown', (e) => {
-                            if (e.key === 'Escape') {
-                                if (!customExportModal.classList.contains('hidden')) {
-                                    closeCustomExportModal();
-                                } else if (!viewAllModal.classList.contains('hidden')) {
-                                    closeViewAllModal();
-                                }
-                            }
-                        });
-
-                if (window.lucide) {
-                    lucide.createIcons();
-                }
+            await appAlert(reportHtml, true, true);
+        } catch (err) {
+            console.error('Live pool validation error:', err);
+            showToast('Havuz doğrulanırken hata oluştu: ' + err.message, 'error');
+        } finally {
+            validatePoolBtn.disabled = false;
+            validatePoolBtn.innerHTML = origHTML;
+            if (window.lucide) lucide.createIcons();
+        }
+    };
+}
+
+// Oyuna Yansıt Butonu (Header Sync Button)
+if (syncGameBtn) {
+    syncGameBtn.onclick = async () => {
+        if (!db || !currentUser) {
+            showToast("Oyuna yansıtmak için önce yönetici girişi yapmalısınız.", "error");
+            return;
+        }
+
+        const origHTML = syncGameBtn.innerHTML;
+        syncGameBtn.disabled = true;
+        syncGameBtn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin text-amber-400"></i><span>Yansıtılıyor...</span>`;
+        syncGameBtn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Yansıtılıyor...</span>`;
+        if (window.lucide) lucide.createIcons();
+
+        try {
+            const success = await bumpContentVersion(true);
+            if (success) {
+                showToast("İçerik sürümü başarıyla güncellendi (Oyuna yansıtıldı).", "success");
             }
+        } finally {
+            syncGameBtn.disabled = false;
+            syncGameBtn.innerHTML = origHTML;
+            if (window.lucide) lucide.createIcons();
+        }
+    };
+}
 
-            if (document.readyState === 'loading') {
-                window.addEventListener('DOMContentLoaded', initApp);
+let answerCounter = 0;
+
+function getPlaceholderForCategory() {
+    const cat = categorySelect.value;
+    if (!cat || !PLACEHOLDERS[cat]) return "Bir cevap alternatifi yazın...";
+    const list = PLACEHOLDERS[cat];
+    return list[Math.floor(Math.random() * list.length)];
+}
+
+function addAnswerInput(value = '', altValue = '', scrollToView = false) {
+    answerCounter++;
+    const answerId = `ans_${Date.now()}_${answerCounter}`;
+
+    const itemContainer = document.createElement('div');
+    itemContainer.id = answerId;
+    itemContainer.className = "flex flex-col gap-2 bg-neutral-950/40 border border-neutral-900 rounded-2xl p-3 transition-all duration-300 ease-out transform scale-95 opacity-0 translate-y-2";
+
+    const mainRow = document.createElement('div');
+    mainRow.className = "flex items-center gap-2.5";
+
+    const numSpan = document.createElement('span');
+    numSpan.className = "text-xs font-bold text-neutral-500 w-5 text-center answer-num-index";
+
+    const input = document.createElement('input');
+    input.type = "text";
+    input.required = true;
+    input.value = value;
+    input.placeholder = getPlaceholderForCategory();
+    input.setAttribute('data-answer', 'true');
+    input.className = "flex-1 px-4 py-2.5 bg-black border border-neutral-800 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-800/40 focus:border-emerald-700 transition placeholder-neutral-600 text-sm";
+
+    const altBtn = document.createElement('button');
+    altBtn.type = "button";
+    altBtn.className = "p-2.5 bg-black hover:bg-neutral-800 border border-neutral-800 text-neutral-400 hover:text-emerald-400 rounded-xl transition cursor-pointer flex items-center justify-center shrink-0 w-10 h-10";
+    altBtn.title = "Alternatif Cevaplar Ekle/Düzenle";
+    altBtn.innerHTML = `<i data-lucide="git-branch" class="w-4.5 h-4.5"></i>`;
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = "button";
+    deleteBtn.className = "p-2.5 bg-black hover:bg-red-950/20 border border-neutral-800 hover:border-red-900/40 text-neutral-500 hover:text-red-400 rounded-xl transition cursor-pointer flex items-center justify-center shrink-0";
+    deleteBtn.innerHTML = `<i data-lucide="x" class="w-4.5 h-4.5"></i>`;
+    deleteBtn.onclick = () => {
+        removeAnswerInput(answerId);
+    };
+
+    const altRow = document.createElement('div');
+    altRow.className = "pl-7 transition-all duration-200 hidden";
+
+    const altInput = document.createElement('input');
+    altInput.type = "text";
+    altInput.value = altValue;
+    altInput.placeholder = "Alternatifleri virgülle ayırarak yazın (Örn: Polat, polatalemdar)";
+    altInput.setAttribute('data-alternatives', 'true');
+    altInput.className = "w-full px-4 py-2 bg-neutral-950 border border-neutral-850 rounded-xl text-xs text-neutral-300 focus:outline-none focus:ring-2 focus:ring-emerald-800/40 focus:border-emerald-800/60 transition placeholder-neutral-700";
+
+    if (altValue) {
+        altRow.classList.remove('hidden');
+        altBtn.classList.remove('text-neutral-400', 'border-neutral-800', 'bg-black', 'hover:bg-neutral-800');
+        altBtn.classList.add('text-black', 'bg-emerald-500', 'hover:bg-emerald-400', 'border-emerald-500');
+    }
+
+    altBtn.onclick = () => {
+        const isHidden = altRow.classList.toggle('hidden');
+        if (!isHidden) {
+            altInput.focus();
+        }
+    };
+
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            checkDuplicateAnswers();
+            addAnswerInput('', '', true);
+        } else if (e.key === 'Control' || (e.key === 'Enter' && e.ctrlKey)) {
+            e.preventDefault();
+            altRow.classList.remove('hidden');
+            altBtn.classList.remove('text-neutral-400', 'border-neutral-800', 'bg-black', 'hover:bg-neutral-800');
+            altBtn.classList.add('text-black', 'bg-emerald-500', 'hover:bg-emerald-400', 'border-emerald-500');
+            altInput.focus();
+        }
+    });
+
+    altInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            checkDuplicateAnswers();
+            addAnswerInput('', '', true);
+        }
+    });
+
+    altInput.addEventListener('input', () => {
+        const hasContent = altInput.value.trim() !== '';
+        if (hasContent) {
+            altBtn.classList.remove('text-neutral-400', 'border-neutral-800', 'bg-black', 'hover:bg-neutral-800');
+            altBtn.classList.add('text-black', 'bg-emerald-500', 'hover:bg-emerald-400', 'border-emerald-500');
+        } else {
+            altBtn.classList.add('text-neutral-400', 'border-neutral-800', 'bg-black', 'hover:bg-neutral-800');
+            altBtn.classList.remove('text-black', 'bg-emerald-500', 'hover:bg-emerald-400', 'border-emerald-500');
+        }
+        checkDuplicateAnswers();
+    });
+
+    mainRow.appendChild(numSpan);
+    mainRow.appendChild(input);
+    mainRow.appendChild(altBtn);
+    mainRow.appendChild(deleteBtn);
+
+    altRow.appendChild(altInput);
+
+    itemContainer.appendChild(mainRow);
+    itemContainer.appendChild(altRow);
+
+    answersContainer.appendChild(itemContainer);
+
+    setTimeout(() => {
+        itemContainer.classList.remove('scale-95', 'opacity-0', 'translate-y-2');
+        itemContainer.classList.add('scale-100', 'opacity-100', 'translate-y-0');
+        reindexAnswers();
+        lucide.createIcons();
+
+        if (scrollToView) {
+            input.focus({ preventScroll: true });
+
+            setTimeout(() => {
+                answersContainer.scrollTop = answersContainer.scrollHeight + 100;
+            }, 50);
+        }
+    }, 15);
+}
+
+function removeAnswerInput(id) {
+    const div = document.getElementById(id);
+    if (!div) return;
+
+    div.classList.remove('scale-100', 'opacity-100', 'translate-y-0');
+    div.classList.add('scale-95', 'opacity-0', 'translate-y-2');
+
+    setTimeout(() => {
+        div.remove();
+        reindexAnswers();
+    }, 250);
+}
+
+function reindexAnswers() {
+    const indexSpans = document.querySelectorAll('.answer-num-index');
+    indexSpans.forEach((span, idx) => {
+        span.textContent = idx + 1;
+    });
+}
+
+function checkDuplicateAnswers() {
+    const itemContainers = answersContainer.querySelectorAll('.flex-col');
+    let hasGlobalDuplicate = false;
+
+    itemContainers.forEach(container => {
+        const mainInp = container.querySelector('input[data-answer]');
+        const altInp = container.querySelector('input[data-alternatives]');
+        if (mainInp) clearInputError(mainInp);
+        if (altInp) clearInputError(altInp);
+    });
+
+    const seenAnswers = new Map(); // tracks where we saw each value
+
+    itemContainers.forEach((container) => {
+        const mainInp = container.querySelector('input[data-answer]');
+        const altInp = container.querySelector('input[data-alternatives]');
+
+        if (!mainInp) return;
+
+        const mainVal = toTurkishLowerCase(mainInp.value.trim());
+        if (mainVal) {
+            if (seenAnswers.has(mainVal)) {
+                markInputError(mainInp);
+                markInputError(seenAnswers.get(mainVal));
+                hasGlobalDuplicate = true;
             } else {
-                initApp();
+                seenAnswers.set(mainVal, mainInp);
             }
+        }
+
+        if (altInp) {
+            const altVal = altInp.value.trim();
+            if (altVal) {
+                const parts = altVal.split(',');
+                const localSeen = new Set();
+                parts.forEach(part => {
+                    const val = toTurkishLowerCase(part.trim());
+                    if (!val) return;
+
+                    if (val === mainVal) {
+                        return;
+                    }
+
+                    if (localSeen.has(val)) {
+                        markInputError(altInp);
+                        hasGlobalDuplicate = true;
+                    } else {
+                        localSeen.add(val);
+                    }
+
+                    if (seenAnswers.has(val)) {
+                        markInputError(altInp);
+                        markInputError(seenAnswers.get(val));
+                        hasGlobalDuplicate = true;
+                    } else {
+                        seenAnswers.set(val, altInp);
+                    }
+                });
+            }
+        }
+    });
+
+    return hasGlobalDuplicate;
+}
+
+function markInputError(inputEl) {
+    inputEl.style.borderColor = 'rgba(239, 68, 68, 0.6)';
+    inputEl.style.boxShadow = '0 0 0 2px rgba(239, 68, 68, 0.15)';
+    inputEl.style.animation = 'shake 0.3s ease';
+}
+
+function clearInputError(inputEl) {
+    inputEl.style.borderColor = '';
+    inputEl.style.boxShadow = '';
+    inputEl.style.animation = '';
+}
+
+answersContainer.addEventListener('input', (e) => {
+    if (e.target && (e.target.matches('input[data-answer]') || e.target.matches('input[data-alternatives]'))) {
+        checkDuplicateAnswers();
+    }
+});
+
+addAnswerBtn.onclick = () => {
+    addAnswerInput('', '', true);
+};
+
+categorySelect.onchange = () => {
+    const inputs = answersContainer.querySelectorAll('input[data-answer]');
+    inputs.forEach(input => {
+        if (!input.value) {
+            input.placeholder = getPlaceholderForCategory();
+        }
+    });
+};
+
+questionForm.onsubmit = async (e) => {
+    e.preventDefault();
+
+    if (!db || !currentUser) {
+        showToast("Firebase veritabanı bağlı değil veya yönetici girişi yapılmamış! Lütfen önce giriş yapın.", "error");
+        configPanel.classList.remove('hidden');
+        configPanel.scrollIntoView({ behavior: 'smooth' });
+        return;
+    }
+
+    if (checkDuplicateAnswers()) {
+        showToast("Lütfen mükerrer (aynı) cevapları veya alternatifleri düzeltin.", "error");
+        return;
+    }
+
+    const kategori = categorySelect.value;
+    const soruMetni = questionTextarea.value.trim();
+
+    const itemContainers = answersContainer.querySelectorAll('.flex-col');
+    const acceptableAnswersMap = {};
+    let hasAnswers = false;
+
+    itemContainers.forEach(container => {
+        const mainInp = container.querySelector('input[data-answer]');
+        const altInp = container.querySelector('input[data-alternatives]');
+        if (!mainInp) return;
+
+        const mainVal = mainInp.value.trim();
+        if (!mainVal) return;
+
+        const key = toTurkishLowerCase(mainVal);
+        const list = [key];
+
+        if (altInp) {
+            const altVal = altInp.value.trim();
+            if (altVal) {
+                altVal.split(',').forEach(part => {
+                    const normPart = toTurkishLowerCase(part.trim());
+                    if (normPart && !list.includes(normPart)) {
+                        list.push(normPart);
+                    }
+                });
+            }
+        }
+
+        acceptableAnswersMap[key] = list;
+        hasAnswers = true;
+    });
+
+    if (!kategori) {
+        showToast("Lütfen bir kategori seçin.", "error");
+        return;
+    }
+    if (!soruMetni) {
+        showToast("Lütfen soru metnini yazın.", "error");
+        return;
+    }
+    if (!hasAnswers) {
+        showToast("Lütfen en az bir kabul edilen cevap girin.", "error");
+        return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
+    submitSpinner.classList.remove('hidden');
+    submitBtnText.textContent = isEditMode ? "Soruyu Güncelliyor..." : "Soruyu Firebase'e Gönderiyor...";
+
+    try {
+        const selectedCatObj = loadCategories().find(c => c.value === kategori);
+        const categoryLabel = selectedCatObj ? selectedCatObj.label : kategori;
+
+        const questionData = {
+            category: categoryLabel,
+            question: soruMetni,
+            acceptable_answers: acceptableAnswersMap
+        };
+
+        if (isEditMode) {
+            const oldPath = `questions_pool/${editOriginalCategory}/${editQuestionId}`;
+            const newPath = `questions_pool/${kategori}/${editQuestionId}`;
+
+            if (editOriginalCategory !== kategori) {
+                await set(ref(db, newPath), questionData);
+                await remove(ref(db, oldPath));
+            } else {
+                await set(ref(db, oldPath), questionData);
+            }
+
+            // Soru güncellendiğinde içerik sürümünü güncelle (debounced 1.5 sn)
+            bumpContentVersion();
+
+            showToast("Soru başarıyla güncellendi!", "success");
+            cancelEdit();
+        } else {
+            const timestamp = Date.now();
+            const soruId = `q_${timestamp}`;
+            const dbRef = ref(db, `questions_pool/${kategori}/${soruId}`);
+
+            await set(dbRef, questionData);
+
+            // Yeni soru eklendiğinde içerik sürümünü güncelle (debounced 1.5 sn)
+            bumpContentVersion();
+
+            showToast("Soru başarıyla kaydedildi!", "success");
+
+            questionForm.reset();
+            answersContainer.innerHTML = '';
+            addAnswerInput();
+        }
+    } catch (err) {
+        console.error("Database save failure:", err);
+        showToast(`Soru kaydedilirken hata oluştu: ${err.message}`, "error");
+    } finally {
+
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+        submitSpinner.classList.add('hidden');
+        submitBtnText.textContent = isEditMode ? "Soruyu Güncelle" : "Soruyu Veritabanına Gönder";
+    }
+};
+
+if (searchInput) {
+    searchInput.oninput = debounce(() => {
+        renderQuestionList();
+    }, 120);
+}
+
+if (filterCategory) {
+    filterCategory.onchange = () => {
+        renderQuestionList();
+    };
+}
+
+if (viewAllQuestionsBtn) {
+    viewAllQuestionsBtn.onclick = () => {
+        openViewAllModal();
+    };
+}
+
+if (viewAllCloseBtn) {
+    viewAllCloseBtn.onclick = () => {
+        closeViewAllModal();
+    };
+}
+
+if (viewAllBackdrop) {
+    viewAllBackdrop.onclick = () => {
+        closeViewAllModal();
+    };
+}
+
+if (viewAllSearchQuestionInput) {
+    viewAllSearchQuestionInput.oninput = debounce(() => {
+        renderViewAllQuestionList();
+    }, 120);
+}
+
+if (viewAllSearchAnswerInput) {
+    viewAllSearchAnswerInput.oninput = debounce(() => {
+        renderViewAllQuestionList();
+    }, 120);
+}
+
+if (viewAllFilterCategory) {
+    viewAllFilterCategory.onchange = () => {
+        renderViewAllQuestionList();
+    };
+}
+
+if (exportBackupBtn) {
+    exportBackupBtn.onclick = () => exportBackupData();
+}
+
+if (openCustomExportBtn) {
+    openCustomExportBtn.onclick = () => openCustomExportModal();
+}
+
+if (closeCustomExportModalBtn) {
+    closeCustomExportModalBtn.onclick = () => closeCustomExportModal();
+}
+
+if (closeCustomExportModalCancelBtn) {
+    closeCustomExportModalCancelBtn.onclick = () => closeCustomExportModal();
+}
+
+if (customExportBackdrop) {
+    customExportBackdrop.onclick = () => closeCustomExportModal();
+}
+
+if (tabBtnRange) {
+    tabBtnRange.onclick = () => switchCustomExportTab('range');
+}
+
+if (tabBtnManual) {
+    tabBtnManual.onclick = () => switchCustomExportTab('manual');
+}
+
+if (startCustomExportBtn) {
+    startCustomExportBtn.onclick = () => startCustomExport();
+}
+
+document.querySelectorAll('input[name="custom-export-mode"]').forEach(radio => {
+    radio.addEventListener('change', () => updateCustomExportPreviewCount());
+});
+
+[customExportLastNVal, customExportFirstNVal].forEach(inputEl => {
+    if (inputEl) {
+        inputEl.addEventListener('input', () => updateCustomExportPreviewCount());
+    }
+});
+
+if (customExportSearchInput) {
+    customExportSearchInput.addEventListener('input', debounce(() => {
+        renderCustomExportQuestionsList();
+    }, 120));
+}
+
+if (customExportSelectAllBtn) {
+    customExportSelectAllBtn.onclick = () => {
+        const filterText = toTurkishLowerCase(customExportSearchInput ? customExportSearchInput.value : '');
+        if (!filterText) return;
+
+        const filtered = customExportQuestionsCache.filter(q => {
+            const questionText = q.normQuestion || '';
+            const categoryText = toTurkishLowerCase(q.categoryLabel || q.category || '');
+            const answersText = q.normAnswers || '';
+            const idText = q.normId || '';
+
+            return questionText.includes(filterText) || categoryText.includes(filterText) || answersText.includes(filterText) || idText.includes(filterText);
+        });
+
+        filtered.forEach(q => selectedCustomQuestionIds.add(q.id));
+
+        if (customExportSelectedCount) {
+            customExportSelectedCount.textContent = selectedCustomQuestionIds.size;
+        }
+        renderCustomExportQuestionsList();
+        updateCustomExportPreviewCount();
+    };
+}
+
+if (importBackupInput) {
+    importBackupInput.onchange = (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) {
+            importBackupData(file);
+
+            importBackupInput.value = '';
+        }
+    };
+}
+
+async function initApp() {
+    const activeConfig = loadConfigFromStorage();
+    if (activeConfig) {
+        await setupFirebase(activeConfig);
+    } else {
+        updateConnectionBadge(false);
+        configPanel.classList.remove('hidden');
+    }
+
+    addAnswerInput();
+
+    document.addEventListener('click', () => {
+        document.querySelectorAll('.alt-popover').forEach(p => {
+            p.classList.add('hidden', 'scale-95', 'opacity-0');
+            p.classList.remove('scale-100', 'opacity-100');
+        });
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            if (!customExportModal.classList.contains('hidden')) {
+                closeCustomExportModal();
+            } else if (!viewAllModal.classList.contains('hidden')) {
+                closeViewAllModal();
+            }
+        }
+    });
+
+    if (window.lucide) {
+        lucide.createIcons();
+    }
+}
+
+if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', initApp);
+} else {
+    initApp();
+}
