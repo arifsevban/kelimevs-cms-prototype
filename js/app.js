@@ -1,34 +1,41 @@
 
-function generateQuestionCardHTML(q) {
+function buildCardAnswersHTML(q) {
     const answersEntries = Object.entries(q.acceptable_answers || {});
+    if (answersEntries.length === 0) return '';
 
-    let answersHTML = '';
-    if (answersEntries.length > 0) {
-        answersHTML = answersEntries.map(([key, list]) => {
-            const hasAlts = list && list.length > 1;
-            const altsHTML = hasAlts
-                ? list.slice(1).map(alt => `<span class="px-1.5 py-0.5 bg-black border border-neutral-850 rounded text-neutral-300 font-mono">${escapeHtml(alt)}</span>`).join('')
-                : `<span class="text-neutral-500 italic">Alternatif tanımlanmamış</span>`;
+    const itemsHTML = answersEntries.map(([key, list]) => {
+        const hasAlts = list && list.length > 1;
+        const altsHTML = hasAlts
+            ? list.slice(1).map(alt => `<span class="px-1.5 py-0.5 bg-black border border-neutral-850 rounded text-neutral-300 font-mono">${escapeHtml(alt)}</span>`).join('')
+            : `<span class="text-neutral-500 italic">Alternatif tanımlanmamış</span>`;
 
-            return `<div class="relative inline-block">
-                <button type="button" class="answer-badge px-2.5 py-1 bg-neutral-950 hover:bg-neutral-900 border border-neutral-855 hover:border-neutral-700 rounded-lg text-xs text-neutral-200 font-semibold cursor-pointer transition flex items-center gap-1.5 select-none font-sans">
-                    <span>${escapeHtml(key)}</span>
-                    ${hasAlts ? `<i data-lucide="git-branch" class="w-3 h-3 text-emerald-500"></i>` : ''}
-                </button>
-                <div class="alt-popover hidden absolute left-0 top-full mt-1.5 z-20 w-52 bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 shadow-2xl text-[11px] text-neutral-300 transform origin-top scale-95 opacity-0 transition-all duration-150 pointer-events-auto font-sans">
-                    <div class="absolute -top-1 left-4 w-2 h-2 bg-neutral-900 border-t border-l border-neutral-800 rotate-45"></div>
-                    <div class="font-bold text-[9px] uppercase tracking-wider text-neutral-500 mb-1 flex items-center gap-1">
-                        <i data-lucide="git-branch" class="w-3 h-3 text-emerald-400"></i>
-                        <span>Alternatif Cevaplar</span>
-                    </div>
-                    <div class="flex flex-wrap gap-1 mt-1.5">
-                        ${altsHTML}
-                    </div>
+        return `<div class="relative inline-block">
+            <button type="button" class="answer-badge px-2.5 py-1 bg-neutral-950 hover:bg-neutral-900 border border-neutral-855 hover:border-neutral-700 rounded-lg text-xs text-neutral-200 font-semibold cursor-pointer transition flex items-center gap-1.5 select-none font-sans">
+                <span>${escapeHtml(key)}</span>
+                ${hasAlts ? `<i data-lucide="git-branch" class="w-3 h-3 text-emerald-500"></i>` : ''}
+            </button>
+            <div class="alt-popover hidden absolute left-0 top-full mt-1.5 z-20 w-52 bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 shadow-2xl text-[11px] text-neutral-300 transform origin-top scale-95 opacity-0 transition-all duration-150 pointer-events-auto font-sans">
+                <div class="absolute -top-1 left-4 w-2 h-2 bg-neutral-900 border-t border-l border-neutral-800 rotate-45"></div>
+                <div class="font-bold text-[9px] uppercase tracking-wider text-neutral-500 mb-1 flex items-center gap-1">
+                    <i data-lucide="git-branch" class="w-3 h-3 text-emerald-400"></i>
+                    <span>Alternatif Cevaplar</span>
                 </div>
-            </div>`;
-        }).join('');
-    }
+                <div class="flex flex-wrap gap-1 mt-1.5">
+                    ${altsHTML}
+                </div>
+            </div>
+        </div>`;
+    }).join('');
 
+    return `
+        <span class="text-[10px] text-neutral-500 uppercase tracking-wider block mb-1 font-bold">Kabul Edilen Cevaplar (Alternatifler için tıklayın):</span>
+        <div class="flex flex-wrap gap-2">
+            ${itemsHTML}
+        </div>
+    `;
+}
+
+function generateQuestionCardHTML(q) {
     return `<div class="question-card bg-black border border-neutral-800 rounded-2xl p-4 flex flex-col justify-between gap-3 transition hover:border-emerald-900/60 hover:shadow-[0_0_15px_rgba(16,185,129,0.02)]" data-cat="${escapeHtml(q.category)}" data-id="${escapeHtml(q.id)}">
         <div class="space-y-2">
             <div class="flex flex-wrap items-center gap-2">
@@ -41,12 +48,7 @@ function generateQuestionCardHTML(q) {
             </div>
             <p class="text-sm font-semibold text-neutral-100 leading-snug">${escapeHtml(q.question)}</p>
 
-            <div class="answers-wrapper hidden pt-2 border-t border-neutral-900/40 mt-1.5 space-y-1.5">
-                <span class="text-[10px] text-neutral-500 uppercase tracking-wider block mb-1 font-bold">Kabul Edilen Cevaplar (Alternatifler için tıklayın):</span>
-                <div class="flex flex-wrap gap-2">
-                    ${answersHTML}
-                </div>
-            </div>
+            <div class="answers-wrapper hidden pt-2 border-t border-neutral-900/40 mt-1.5 space-y-1.5" data-loaded="false"></div>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-t border-neutral-900/60 pt-3 mt-1">
@@ -81,6 +83,16 @@ function setupListEventDelegation() {
             const card = toggleBtn.closest('.question-card');
             const answersWrapper = card.querySelector('.answers-wrapper');
             const isHidden = answersWrapper.classList.toggle('hidden');
+            if (!isHidden) {
+                const q = questionsIndex.find(item => item.category === card.dataset.cat && item.id === card.dataset.id);
+                if (q && answersWrapper.dataset.loaded !== 'true') {
+                    answersWrapper.innerHTML = buildCardAnswersHTML(q);
+                    answersWrapper.dataset.loaded = 'true';
+                }
+            } else {
+                answersWrapper.innerHTML = '';
+                answersWrapper.dataset.loaded = 'false';
+            }
             toggleBtn.innerHTML = isHidden
                 ? '<i data-lucide="eye" class="w-3 h-3 sm:w-3.5 sm:h-3.5 eye-icon shrink-0"></i><span class="btn-text whitespace-nowrap">Cevapları Gör</span>'
                 : '<i data-lucide="eye-off" class="w-3 h-3 sm:w-3.5 sm:h-3.5 eye-icon shrink-0"></i><span class="btn-text whitespace-nowrap">Cevapları Gizle</span>';
@@ -1447,9 +1459,11 @@ function closeViewAllModal(immediate = false) {
     document.body.classList.remove('overflow-hidden');
     if (immediate) {
         viewAllModal.classList.add('hidden');
+        if (viewAllListContainer) viewAllListContainer.innerHTML = '';
     } else {
         setTimeout(() => {
             viewAllModal.classList.add('hidden');
+            if (viewAllListContainer) viewAllListContainer.innerHTML = '';
         }, 200);
     }
 }
@@ -1907,11 +1921,13 @@ function startEditQuestion(q) {
         entries.forEach(([key, list]) => {
             const mainAns = key;
             const alternatives = (list || []).filter(item => item !== key).join(', ');
-            addAnswerInput(mainAns, alternatives);
+            addAnswerInput(mainAns, alternatives, false, true);
         });
     } else {
-        addAnswerInput('', '');
+        addAnswerInput('', '', false, true);
     }
+
+    reindexAnswers();
 
     if (formTitle) formTitle.innerHTML = `<i data-lucide="pencil-line" class="w-5 h-5"></i> Soruyu Düzenle`;
     if (submitBtnText) submitBtnText.textContent = "Soruyu Güncelle";
@@ -2317,13 +2333,15 @@ function getPlaceholderForCategory() {
     return list[Math.floor(Math.random() * list.length)];
 }
 
-function addAnswerInput(value = '', altValue = '', scrollToView = false) {
+function addAnswerInput(value = '', altValue = '', scrollToView = false, skipIconRefresh = false) {
     answerCounter++;
     const answerId = `ans_${Date.now()}_${answerCounter}`;
 
     const itemContainer = document.createElement('div');
     itemContainer.id = answerId;
-    itemContainer.className = "flex flex-col gap-2 bg-neutral-950/40 border border-neutral-900 rounded-2xl p-3 transition-all duration-300 ease-out transform scale-95 opacity-0 translate-y-2";
+    itemContainer.className = skipIconRefresh
+        ? "flex flex-col gap-2 bg-neutral-950/40 border border-neutral-900 rounded-2xl p-3 transition-all duration-300 ease-out transform scale-100 opacity-100 translate-y-0"
+        : "flex flex-col gap-2 bg-neutral-950/40 border border-neutral-900 rounded-2xl p-3 transition-all duration-300 ease-out transform scale-95 opacity-0 translate-y-2";
 
     const mainRow = document.createElement('div');
     mainRow.className = "flex items-center gap-2.5";
@@ -2421,6 +2439,8 @@ function addAnswerInput(value = '', altValue = '', scrollToView = false) {
     itemContainer.appendChild(altRow);
 
     answersContainer.appendChild(itemContainer);
+
+    if (skipIconRefresh) return;
 
     setTimeout(() => {
         itemContainer.classList.remove('scale-95', 'opacity-0', 'translate-y-2');
