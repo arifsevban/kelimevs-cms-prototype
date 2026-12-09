@@ -8,15 +8,15 @@ export const OBJECTIONS_API_URL = 'https://api.riestudio.com.tr/admin/objections
 export const OBJECTION_TYPE_META = {
     typo_in_answer: {
         label: 'Cevapta Yazım Hatası',
-        badgeClass: 'bg-amber-950/40 text-amber-300 border-amber-900/50'
+        badgeClass: 'bg-amber-500 text-amber-950 border-amber-500'
     },
     should_accept: {
         label: 'Doğru Sayılmalıydı',
-        badgeClass: 'bg-sky-950/40 text-sky-300 border-sky-900/50'
+        badgeClass: 'bg-sky-500 text-sky-950 border-sky-500'
     },
     suggestion: {
         label: 'Öneri',
-        badgeClass: 'bg-emerald-950/40 text-emerald-300 border-emerald-900/50'
+        badgeClass: 'bg-green-600 text-white border-green-600'
     }
 };
 
