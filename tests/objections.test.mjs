@@ -35,7 +35,7 @@ await test('fetchObjections: ağ hatasını Türkçe mesajla yakalar', async () 
     assert.ok(res.error.startsWith('Ağ hatası:'));
 });
 
-await test('fetchObjections: Authorization header ve sorgu parametrelerini doğru gönderir', async () => {
+await test('fetchObjections: gerçek sunucu şeklini (questions, items, word) doğru okur', async () => {
     let calledUrl = '';
     let calledOptions = null;
     const mockFetchOk = async (url, options) => {
@@ -45,70 +45,107 @@ await test('fetchObjections: Authorization header ve sorgu parametrelerini doğr
             ok: true,
             status: 200,
             json: async () => ({
-                objections: [
+                questions: [
                     {
-                        questionId: 'q_1',
-                        totalCount: 5,
-                        byType: { should_accept: 3, typo_in_answer: 2 },
-                        words: [{ displayWord: 'c sharp', count: 3, lastAtMs: 1700000000000 }]
+                        questionId: 'q_1783891827689',
+                        totalCount: 4,
+                        byType: { typo_in_answer: 1, should_accept: 2, suggestion: 1 },
+                        items: [
+                            {
+                                word: 'htc',
+                                normalizedWord: 'htc',
+                                type: 'should_accept',
+                                count: 1,
+                                firstAtMs: 1796768303091,
+                                lastAtMs: 1796768303091
+                            }
+                        ]
                     }
-                ]
+                ],
+                totalQuestions: 3,
+                totalRecords: 7
             })
         };
     };
 
     const res = await fetchObjections(
-        { token: 'secret-admin', limit: 250, type: 'should_accept', questionId: 'q_1' },
+        { token: 'secret-admin', limit: 250, type: 'should_accept', questionId: 'q_1783891827689' },
         mockFetchOk
     );
 
     assert.equal(res.ok, true);
     assert.equal(res.groups.length, 1);
+    assert.equal(res.groups[0].questionId, 'q_1783891827689');
+    assert.equal(res.groups[0].items[0].word, 'htc');
+    assert.equal(res.totalQuestions, 3);
+    assert.equal(res.totalRecords, 7);
     assert.ok(calledUrl.startsWith(OBJECTIONS_API_URL));
     assert.ok(calledUrl.includes('limit=200'));
     assert.ok(calledUrl.includes('type=should_accept'));
-    assert.ok(calledUrl.includes('questionId=q_1'));
+    assert.ok(calledUrl.includes('questionId=q_1783891827689'));
     assert.equal(calledOptions.method, 'GET');
     assert.equal(calledOptions.headers.Authorization, 'Bearer secret-admin');
 });
 
-await test('processObjectionsGroups & renderObjectionsContentHTML: liste render, fallback id, filtre ve sıralama', async () => {
+await test('fetchObjections: questions alanı yoksa veya eksikse savunmacı biçimde boş döner', async () => {
+    const mockFetchMissing = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ totalQuestions: 0, totalRecords: 0 })
+    });
+    const res = await fetchObjections({ token: 'valid-token' }, mockFetchMissing);
+    assert.equal(res.ok, true);
+    assert.deepEqual(res.groups, []);
+});
+
+await test('processObjectionsGroups & renderObjectionsContentHTML: byType rozetleri, totalCount, items sıralaması ve fallback id', async () => {
     const groups = [
         {
             questionId: 'q_known',
             totalCount: 4,
-            byType: { typo_in_answer: 4 },
-            words: [{ displayWord: 'ankaraa', count: 4, lastAtMs: 1700000000000 }]
+            byType: { typo_in_answer: 1, should_accept: 2, suggestion: 1 },
+            items: [
+                { word: 'htc', normalizedWord: 'htc', type: 'should_accept', count: 1, firstAtMs: 1796768303091, lastAtMs: 1796768303091 },
+                { word: 'nokiaa', normalizedWord: 'nokiaa', type: 'typo_in_answer', count: 3, firstAtMs: 1796768000000, lastAtMs: 1796768100000 }
+            ]
         },
         {
             questionId: 'q_missing',
             totalCount: 10,
-            byType: { should_accept: 7, suggestion: 3 },
-            words: [{ displayWord: 'izmir', count: 10, lastAtMs: 1700000500000 }]
+            byType: { should_accept: 7, suggestion: 3 }
+            // items eksik -> savunmacı olarak [] olmalı
         }
     ];
     const questionsIndex = [
-        { id: 'q_known', category: 'cografya', categoryLabel: 'Coğrafya', question: 'Türkiye şehirleri?' }
+        { id: 'q_known', category: 'bilim_teknoloji', categoryLabel: 'Bilim ve Teknoloji', question: 'Telefon markası söyleyin.' }
     ];
 
     const sortedByCount = processObjectionsGroups(groups, { questionsIndex, sortBy: 'most_reported' });
     assert.equal(sortedByCount[0].questionId, 'q_missing');
     assert.equal(sortedByCount[0].questionText, 'q_missing');
     assert.equal(sortedByCount[0].hasQuestionInPool, false);
-    assert.equal(sortedByCount[1].questionText, 'Türkiye şehirleri?');
-    assert.equal(sortedByCount[1].hasQuestionInPool, true);
+    assert.deepEqual(sortedByCount[0].items, []);
 
-    const filteredTypo = processObjectionsGroups(groups, { questionsIndex, typeFilter: 'typo_in_answer' });
-    assert.equal(filteredTypo.length, 1);
-    assert.equal(filteredTypo[0].questionId, 'q_known');
+    assert.equal(sortedByCount[1].questionText, 'Telefon markası söyleyin.');
+    assert.equal(sortedByCount[1].hasQuestionInPool, true);
+    assert.equal(sortedByCount[1].items[0].word, 'nokiaa'); // count 3 > 1
+    assert.equal(sortedByCount[1].items[1].word, 'htc');
+
+    const sortedByLatest = processObjectionsGroups(groups, { questionsIndex, sortBy: 'latest' });
+    const knownLatest = sortedByLatest.find(g => g.questionId === 'q_known');
+    assert.equal(knownLatest.items[0].word, 'htc'); // lastAtMs 1796768303091 > 1796768100000
+    assert.equal(knownLatest.items[1].word, 'nokiaa');
 
     const html = renderObjectionsContentHTML({ hasFetched: true, items: sortedByCount });
-    assert.ok(html.includes('Türkiye şehirleri?'));
+    assert.ok(html.includes('Telefon markası söyleyin.'));
     assert.ok(html.includes('q_missing'));
+    assert.ok(html.includes('Toplam: <span class="font-mono">10</span>'));
+    assert.ok(html.includes('Toplam: <span class="font-mono">4</span>'));
     assert.ok(html.includes('Cevapta Yazım Hatası'));
     assert.ok(html.includes('Doğru Sayılmalıydı'));
     assert.ok(html.includes('Öneri'));
-    assert.ok(html.includes('ankaraa'));
+    assert.ok(html.includes('htc'));
+    assert.ok(html.includes('nokiaa'));
     assert.ok(html.includes('Soruyu Düzenle'));
     assert.ok(html.includes('Havuzda bulunamadı'));
 });

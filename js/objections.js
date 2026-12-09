@@ -109,12 +109,16 @@ export async function fetchObjections(
     if (Array.isArray(payload)) {
         groups = payload;
     } else if (payload && typeof payload === 'object') {
-        if (Array.isArray(payload.objections)) groups = payload.objections;
-        else if (Array.isArray(payload.items)) groups = payload.items;
-        else if (Array.isArray(payload.data)) groups = payload.data;
+        if (Array.isArray(payload.questions)) groups = payload.questions;
     }
 
-    return { ok: true, status: response.status, groups };
+    return {
+        ok: true,
+        status: response.status,
+        groups,
+        totalQuestions: typeof (payload && payload.totalQuestions) === 'number' ? payload.totalQuestions : groups.length,
+        totalRecords: typeof (payload && payload.totalRecords) === 'number' ? payload.totalRecords : 0
+    };
 }
 
 /**
@@ -136,20 +140,33 @@ export function processObjectionsGroups(
     const enriched = groups.map((g) => {
         const qId = g && g.questionId ? String(g.questionId) : '-';
         const qObj = questionMap.get(qId) || null;
-        const words = Array.isArray(g && g.words)
-            ? g.words
-            : Array.isArray(g && g.items)
-                ? g.items
-                : [];
+        const rawItems = Array.isArray(g && g.items) ? g.items : [];
         const byType = g && g.byType && typeof g.byType === 'object' ? g.byType : {};
         const totalCount = typeof (g && g.totalCount) === 'number'
             ? g.totalCount
-            : words.reduce((sum, w) => sum + (Number(w && w.count) || 0), 0);
+            : rawItems.reduce((sum, item) => sum + (Number(item && item.count) || 0), 0);
+
+        const filteredItems = typeFilter && typeFilter !== 'all'
+            ? rawItems.filter((item) => !item || !item.type || item.type === typeFilter)
+            : rawItems;
+
+        const sortedItems = [...filteredItems].sort((a, b) => {
+            const countA = Number(a && a.count) || 0;
+            const countB = Number(b && b.count) || 0;
+            const lastA = Number(a && a.lastAtMs) || 0;
+            const lastB = Number(b && b.lastAtMs) || 0;
+            if (sortBy === 'latest') {
+                if (lastB !== lastA) return lastB - lastA;
+                return countB - countA;
+            }
+            if (countB !== countA) return countB - countA;
+            return lastB - lastA;
+        });
 
         let latestMs = typeof (g && g.lastAtMs) === 'number' ? g.lastAtMs : 0;
-        for (const w of words) {
-            if (w && typeof w.lastAtMs === 'number' && w.lastAtMs > latestMs) {
-                latestMs = w.lastAtMs;
+        for (const item of rawItems) {
+            if (item && typeof item.lastAtMs === 'number' && item.lastAtMs > latestMs) {
+                latestMs = item.lastAtMs;
             }
         }
 
@@ -160,13 +177,13 @@ export function processObjectionsGroups(
             categoryLabel: qObj ? (qObj.categoryLabel || qObj.category || '') : '',
             totalCount,
             byType,
-            words,
+            items: sortedItems,
             lastAtMs: latestMs
         };
     });
 
     const filtered = typeFilter && typeFilter !== 'all'
-        ? enriched.filter((item) => (Number(item.byType[typeFilter]) || 0) > 0)
+        ? enriched.filter((group) => (Number(group.byType[typeFilter]) || 0) > 0 || group.items.length > 0)
         : enriched;
 
     const sorted = [...filtered].sort((a, b) => {
@@ -240,13 +257,18 @@ export function renderObjectionsContentHTML(
                         </span>`;
                     }).join('');
 
-                const wordsRows = (group.words || []).map((w) => {
-                    const wordLabel = w && (w.displayWord || w.word) ? (w.displayWord || w.word) : '-';
-                    const wordCount = Number(w && w.count) || 0;
-                    const dateStr = formatTimestampTr(w && w.lastAtMs);
+                const itemRows = (group.items || []).map((item) => {
+                    const wordLabel = item && item.word ? item.word : '-';
+                    const wordCount = Number(item && item.count) || 0;
+                    const dateStr = formatTimestampTr(item && item.lastAtMs);
+                    const typeMeta = item && item.type ? OBJECTION_TYPE_META[item.type] : null;
+                    const typeBadge = typeMeta
+                        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${typeMeta.badgeClass}">${escapeHtml(typeMeta.label)}</span>`
+                        : '';
                     return `
                         <tr class="border-t border-neutral-900/70">
                             <td class="py-2 pr-3 text-xs font-medium text-neutral-200">${escapeHtml(wordLabel)}</td>
+                            <td class="py-2 px-3 text-xs">${typeBadge}</td>
                             <td class="py-2 px-3 text-xs font-mono text-neutral-300 text-right">${wordCount}</td>
                             <td class="py-2 pl-3 text-xs text-neutral-400 text-right whitespace-nowrap">${escapeHtml(dateStr)}</td>
                         </tr>
@@ -284,18 +306,19 @@ export function renderObjectionsContentHTML(
 
                         ${typeBadges ? `<div class="flex flex-wrap gap-2">${typeBadges}</div>` : ''}
 
-                        ${wordsRows ? `
+                        ${itemRows ? `
                             <div class="overflow-x-auto border-t border-neutral-900/60 pt-2">
                                 <table class="w-full text-left border-collapse">
                                     <thead>
                                         <tr class="text-[10px] uppercase tracking-wider text-neutral-500">
                                             <th class="py-1 pr-3 font-semibold">Kelime</th>
+                                            <th class="py-1 px-3 font-semibold">Tür</th>
                                             <th class="py-1 px-3 font-semibold text-right">Adet</th>
                                             <th class="py-1 pl-3 font-semibold text-right">Son Bildirim</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        ${wordsRows}
+                                        ${itemRows}
                                     </tbody>
                                 </table>
                             </div>
