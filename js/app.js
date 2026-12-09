@@ -186,7 +186,13 @@ import {
     browserLocalPersistence
 } from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js';
 import { validateQuestionPool } from './pool-validator.js';
-import { fetchObjections, processObjectionsGroups, renderObjectionsContentHTML } from './objections.js';
+import {
+    fetchObjections,
+    deleteObjection,
+    removeObjectionItemFromGroups,
+    processObjectionsGroups,
+    renderObjectionsContentHTML
+} from './objections.js';
 
 function toTurkishLowerCase(str) {
     if (!str) return '';
@@ -389,6 +395,8 @@ let objectionsRawGroups = [];
 let objectionsHasFetched = false;
 let objectionsLoading = false;
 let objectionsError = '';
+let objectionsConfirmTarget = null;
+let objectionsDeletingTarget = null;
 
 // Auth and Sync DOM Elements
 const syncGameBtn = document.getElementById('sync-game-btn');
@@ -1507,7 +1515,9 @@ function renderObjectionsList() {
         loading: objectionsLoading,
         error: objectionsError,
         items,
-        hasFetched: objectionsHasFetched
+        hasFetched: objectionsHasFetched,
+        confirmTarget: objectionsConfirmTarget,
+        deletingTarget: objectionsDeletingTarget
     }, escapeHtml);
 
     if (window.lucide) lucide.createIcons();
@@ -1577,6 +1587,8 @@ function openObjectionsModal() {
 
 function closeObjectionsModal(immediate = false) {
     if (!objectionsModal || !objectionsCard) return;
+    objectionsConfirmTarget = null;
+    objectionsDeletingTarget = null;
     objectionsCard.classList.remove('scale-100', 'opacity-100');
     objectionsCard.classList.add('scale-95', 'opacity-0');
     document.body.classList.remove('overflow-hidden');
@@ -1802,6 +1814,8 @@ function updateAuthUI(user) {
         objectionsRawGroups = [];
         objectionsHasFetched = false;
         objectionsError = '';
+        objectionsConfirmTarget = null;
+        objectionsDeletingTarget = null;
         if (objectionsTokenInput) objectionsTokenInput.value = '';
     }
     if (window.lucide) lucide.createIcons();
@@ -1843,6 +1857,8 @@ async function loginUser(email, password) {
         objectionsRawGroups = [];
         objectionsHasFetched = false;
         objectionsError = '';
+        objectionsConfirmTarget = null;
+        objectionsDeletingTarget = null;
         if (objectionsTokenInput) objectionsTokenInput.value = '';
         if (configPanel && !configPanel.classList.contains('hidden')) {
             configPanel.classList.add('hidden');
@@ -3007,14 +3023,71 @@ if (objectionsLimitSelect) {
 }
 
 if (objectionsListContainer) {
-    objectionsListContainer.addEventListener('click', (e) => {
+    objectionsListContainer.addEventListener('click', async (e) => {
         const editBtn = e.target.closest('.objection-edit-q-btn');
-        if (!editBtn) return;
-        const qId = editBtn.getAttribute('data-qid');
-        const q = questionsIndex.find(item => item.id === qId);
-        if (q) {
-            closeObjectionsModal(true);
-            startEditQuestion(q);
+        if (editBtn) {
+            const qId = editBtn.getAttribute('data-qid');
+            const q = questionsIndex.find(item => item.id === qId);
+            if (q) {
+                closeObjectionsModal(true);
+                startEditQuestion(q);
+            }
+            return;
+        }
+
+        const deleteBtn = e.target.closest('.objection-delete-btn');
+        if (deleteBtn) {
+            if (objectionsDeletingTarget) return;
+            objectionsConfirmTarget = {
+                questionId: deleteBtn.getAttribute('data-qid') || '',
+                normalizedWord: deleteBtn.getAttribute('data-word') || '',
+                type: deleteBtn.getAttribute('data-type') || ''
+            };
+            renderObjectionsList();
+            return;
+        }
+
+        const cancelBtn = e.target.closest('.objection-delete-cancel-btn');
+        if (cancelBtn) {
+            objectionsConfirmTarget = null;
+            renderObjectionsList();
+            return;
+        }
+
+        const confirmBtn = e.target.closest('.objection-delete-confirm-btn');
+        if (confirmBtn) {
+            if (objectionsDeletingTarget) return;
+            const target = {
+                questionId: confirmBtn.getAttribute('data-qid') || '',
+                normalizedWord: confirmBtn.getAttribute('data-word') || '',
+                type: confirmBtn.getAttribute('data-type') || ''
+            };
+
+            if (objectionsTokenInput && !objectionsAdminToken) {
+                objectionsAdminToken = objectionsTokenInput.value.trim();
+            }
+
+            objectionsConfirmTarget = null;
+            objectionsDeletingTarget = target;
+            renderObjectionsList();
+
+            const res = await deleteObjection({
+                token: objectionsAdminToken,
+                questionId: target.questionId,
+                normalizedWord: target.normalizedWord,
+                type: target.type
+            });
+
+            objectionsDeletingTarget = null;
+
+            if (!res.ok) {
+                showToast(res.error || 'Silinemedi, tekrar dene', 'error');
+                renderObjectionsList();
+                return;
+            }
+
+            objectionsRawGroups = removeObjectionItemFromGroups(objectionsRawGroups, target);
+            renderObjectionsList();
         }
     });
 }

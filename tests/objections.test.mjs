@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {
     OBJECTIONS_API_URL,
     fetchObjections,
+    deleteObjection,
+    removeObjectionItemFromGroups,
     processObjectionsGroups,
     renderObjectionsContentHTML
 } from '../js/objections.js';
@@ -159,6 +161,111 @@ await test('renderObjectionsContentHTML: yükleniyor, boş durum ve 401 hata dur
 
     const err401Html = renderObjectionsContentHTML({ hasFetched: true, error: 'Token geçersiz' });
     assert.ok(err401Html.includes('Token geçersiz'));
+});
+
+await test('deleteObjection: DELETE metodu, Authorization, Content-Type ve JSON gövdesi (URL temiz)', async () => {
+    let calledUrl = '';
+    let calledOptions = null;
+    const mockFetchDel = async (url, options) => {
+        calledUrl = url;
+        calledOptions = options;
+        return {
+            ok: true,
+            status: 200,
+            json: async () => ({ ok: true, deleted: 1 })
+        };
+    };
+
+    const res = await deleteObjection(
+        { token: 'secret-admin', questionId: 'q_1783891827689', normalizedWord: 'htc', type: 'should_accept' },
+        mockFetchDel
+    );
+
+    assert.equal(res.ok, true);
+    assert.equal(res.deleted, 1);
+    assert.equal(calledUrl, OBJECTIONS_API_URL);
+    assert.ok(!calledUrl.includes('q_1783891827689'));
+    assert.ok(!calledUrl.includes('htc'));
+    assert.equal(calledOptions.method, 'DELETE');
+    assert.equal(calledOptions.headers.Authorization, 'Bearer secret-admin');
+    assert.equal(calledOptions.headers['Content-Type'], 'application/json');
+    assert.deepEqual(JSON.parse(calledOptions.body), {
+        questionId: 'q_1783891827689',
+        normalizedWord: 'htc',
+        type: 'should_accept'
+    });
+});
+
+await test('deleteObjection: 401 ve ağ hatasında Türkçe hata döner', async () => {
+    const res401 = await deleteObjection(
+        { token: 'bad', questionId: 'q1', normalizedWord: 'w', type: 'suggestion' },
+        async () => ({ ok: false, status: 401 })
+    );
+    assert.equal(res401.ok, false);
+    assert.equal(res401.status, 401);
+    assert.equal(res401.error, 'Token geçersiz');
+
+    const resNet = await deleteObjection(
+        { token: 'ok', questionId: 'q1', normalizedWord: 'w', type: 'suggestion' },
+        async () => { throw new Error('Network error'); }
+    );
+    assert.equal(resNet.ok, false);
+    assert.equal(resNet.error, 'Silinemedi, tekrar dene');
+});
+
+await test('removeObjectionItemFromGroups: satır ve toplamları günceller, boşalan grubu kaldırır', async () => {
+    const groups = [
+        {
+            questionId: 'q_1',
+            totalCount: 4,
+            byType: { should_accept: 1, typo_in_answer: 3 },
+            items: [
+                { word: 'htc', normalizedWord: 'htc', type: 'should_accept', count: 1, lastAtMs: 1000 },
+                { word: 'nokiaa', normalizedWord: 'nokiaa', type: 'typo_in_answer', count: 3, lastAtMs: 2000 }
+            ]
+        }
+    ];
+
+    const afterFirst = removeObjectionItemFromGroups(groups, {
+        questionId: 'q_1',
+        normalizedWord: 'htc',
+        type: 'should_accept'
+    });
+    assert.equal(afterFirst.length, 1);
+    assert.equal(afterFirst[0].totalCount, 3);
+    assert.equal(afterFirst[0].byType.should_accept, undefined);
+    assert.equal(afterFirst[0].byType.typo_in_answer, 3);
+    assert.equal(afterFirst[0].items.length, 1);
+
+    const afterSecond = removeObjectionItemFromGroups(afterFirst, {
+        questionId: 'q_1',
+        normalizedWord: 'nokiaa',
+        type: 'typo_in_answer'
+    });
+    assert.equal(afterSecond.length, 0);
+
+    const emptyHtml = renderObjectionsContentHTML({ hasFetched: true, items: afterSecond });
+    assert.ok(emptyHtml.includes('Henüz geri bildirim yok'));
+});
+
+await test('renderObjectionsContentHTML: satır içi onay adımı ve iptalde istek atılmaması', async () => {
+    const html = renderObjectionsContentHTML({
+        hasFetched: true,
+        items: [
+            {
+                questionId: 'q_1',
+                questionText: 'Soru?',
+                hasQuestionInPool: false,
+                totalCount: 1,
+                byType: { suggestion: 1 },
+                items: [{ word: 'elma', normalizedWord: 'elma', type: 'suggestion', count: 1, lastAtMs: 1000 }]
+            }
+        ],
+        confirmTarget: { questionId: 'q_1', normalizedWord: 'elma', type: 'suggestion' }
+    });
+    assert.ok(html.includes('Bu geri bildirim kalıcı olarak silinecek. Geri alınamaz.'));
+    assert.ok(html.includes('objection-delete-cancel-btn'));
+    assert.ok(html.includes('objection-delete-confirm-btn'));
 });
 
 console.log(`\nToplam ${passed} test başarıyla geçti.`);

@@ -122,6 +122,118 @@ export async function fetchObjections(
 }
 
 /**
+ * Tek bir geri bildirim kaydını sunucudan kalıcı olarak siler.
+ * Kelime ve questionId yalnızca JSON gövdesinde gönderilir, URL'ye yazılmaz.
+ */
+export async function deleteObjection(
+    { token, questionId, normalizedWord, type } = {},
+    fetchImpl = globalThis.fetch
+) {
+    const cleanToken = typeof token === 'string' ? token.trim() : '';
+    if (!cleanToken) {
+        return { ok: false, status: 401, error: 'Token geçersiz' };
+    }
+
+    if (typeof fetchImpl !== 'function') {
+        return { ok: false, status: 0, error: 'Silinemedi, tekrar dene' };
+    }
+
+    let response;
+    try {
+        response = await fetchImpl(OBJECTIONS_API_URL, {
+            method: 'DELETE',
+            headers: {
+                Authorization: `Bearer ${cleanToken}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                questionId,
+                normalizedWord,
+                type
+            })
+        });
+    } catch {
+        return { ok: false, status: 0, error: 'Silinemedi, tekrar dene' };
+    }
+
+    if (response.status === 401) {
+        return { ok: false, status: 401, error: 'Token geçersiz' };
+    }
+
+    if (!response.ok) {
+        return { ok: false, status: response.status, error: 'Silinemedi, tekrar dene' };
+    }
+
+    let payload = {};
+    try {
+        payload = await response.json();
+    } catch {
+        payload = {};
+    }
+
+    return {
+        ok: true,
+        status: response.status,
+        deleted: Number(payload && payload.deleted) || 0
+    };
+}
+
+/**
+ * Silinen öğeyi yerel grup listesinden çıkarır, toplamları günceller ve boşalan grubu kaldırır.
+ */
+export function removeObjectionItemFromGroups(groups, { questionId, normalizedWord, type } = {}) {
+    if (!Array.isArray(groups)) return [];
+
+    const next = [];
+    for (const group of groups) {
+        if (!group || group.questionId !== questionId) {
+            next.push(group);
+            continue;
+        }
+
+        const rawItems = Array.isArray(group.items) ? group.items : [];
+        let removedCount = 0;
+        const remainingItems = [];
+
+        for (const item of rawItems) {
+            const itemNorm = item && (item.normalizedWord || item.word);
+            if (item && itemNorm === normalizedWord && item.type === type) {
+                removedCount += Number(item.count) || 0;
+            } else {
+                remainingItems.push(item);
+            }
+        }
+
+        if (remainingItems.length === 0) {
+            continue;
+        }
+
+        const nextByType = { ...(group.byType || {}) };
+        if (type && Object.prototype.hasOwnProperty.call(nextByType, type)) {
+            const updatedTypeCount = Math.max((Number(nextByType[type]) || 0) - removedCount, 0);
+            if (updatedTypeCount === 0) {
+                delete nextByType[type];
+            } else {
+                nextByType[type] = updatedTypeCount;
+            }
+        }
+
+        const nextTotalCount = typeof group.totalCount === 'number'
+            ? Math.max(group.totalCount - removedCount, 0)
+            : remainingItems.reduce((sum, it) => sum + (Number(it && it.count) || 0), 0);
+
+        next.push({
+            ...group,
+            totalCount: nextTotalCount,
+            byType: nextByType,
+            items: remainingItems
+        });
+    }
+
+    return next;
+}
+
+/**
  * Grupları RTDB soru indeksi ile zenginleştirir, filtreler ve sıralar.
  */
 export function processObjectionsGroups(
@@ -202,7 +314,7 @@ export function processObjectionsGroups(
  * Geri bildirimler listesi / yükleniyor / boş / hata durumlarını HTML olarak üretir.
  */
 export function renderObjectionsContentHTML(
-    { loading = false, error = '', items = [], hasFetched = false } = {},
+    { loading = false, error = '', items = [], hasFetched = false, confirmTarget = null, deletingTarget = null } = {},
     escapeHtml = defaultEscapeHtml
 ) {
     if (loading) {
@@ -259,18 +371,74 @@ export function renderObjectionsContentHTML(
 
                 const itemRows = (group.items || []).map((item) => {
                     const wordLabel = item && item.word ? item.word : '-';
+                    const normWord = item && (item.normalizedWord || item.word) ? (item.normalizedWord || item.word) : '';
+                    const itemType = item && item.type ? item.type : '';
                     const wordCount = Number(item && item.count) || 0;
                     const dateStr = formatTimestampTr(item && item.lastAtMs);
-                    const typeMeta = item && item.type ? OBJECTION_TYPE_META[item.type] : null;
+                    const typeMeta = itemType ? OBJECTION_TYPE_META[itemType] : null;
                     const typeBadge = typeMeta
                         ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${typeMeta.badgeClass}">${escapeHtml(typeMeta.label)}</span>`
                         : '';
+
+                    const isConfirming = Boolean(
+                        confirmTarget &&
+                        confirmTarget.questionId === group.questionId &&
+                        confirmTarget.normalizedWord === normWord &&
+                        confirmTarget.type === itemType
+                    );
+                    const isDeleting = Boolean(
+                        deletingTarget &&
+                        deletingTarget.questionId === group.questionId &&
+                        deletingTarget.normalizedWord === normWord &&
+                        deletingTarget.type === itemType
+                    );
+
+                    let actionHtml = '';
+                    if (isDeleting) {
+                        actionHtml = `
+                            <button type="button" disabled
+                                class="p-1.5 text-neutral-500 rounded-lg cursor-not-allowed inline-flex items-center justify-center"
+                                title="Siliniyor...">
+                                <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>
+                            </button>
+                        `;
+                    } else if (isConfirming) {
+                        actionHtml = `
+                            <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                <span class="text-[11px] text-neutral-300">Bu geri bildirim kalıcı olarak silinecek. Geri alınamaz.</span>
+                                <button type="button"
+                                    class="objection-delete-cancel-btn px-2 py-1 bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-300 rounded text-[11px] font-semibold cursor-pointer">
+                                    İptal
+                                </button>
+                                <button type="button"
+                                    data-qid="${escapeHtml(group.questionId)}"
+                                    data-word="${escapeHtml(normWord)}"
+                                    data-type="${escapeHtml(itemType)}"
+                                    class="objection-delete-confirm-btn px-2 py-1 bg-red-600 hover:bg-red-500 text-white rounded text-[11px] font-bold cursor-pointer">
+                                    Sil
+                                </button>
+                            </div>
+                        `;
+                    } else {
+                        actionHtml = `
+                            <button type="button"
+                                data-qid="${escapeHtml(group.questionId)}"
+                                data-word="${escapeHtml(normWord)}"
+                                data-type="${escapeHtml(itemType)}"
+                                class="objection-delete-btn p-1.5 text-neutral-500 hover:text-red-400 hover:bg-neutral-900 rounded-lg transition cursor-pointer inline-flex items-center justify-center"
+                                title="Sil" aria-label="Sil">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        `;
+                    }
+
                     return `
                         <tr class="border-t border-neutral-900/70">
                             <td class="py-2 pr-3 text-xs font-medium text-neutral-200">${escapeHtml(wordLabel)}</td>
                             <td class="py-2 px-3 text-xs">${typeBadge}</td>
                             <td class="py-2 px-3 text-xs font-mono text-neutral-300 text-right">${wordCount}</td>
-                            <td class="py-2 pl-3 text-xs text-neutral-400 text-right whitespace-nowrap">${escapeHtml(dateStr)}</td>
+                            <td class="py-2 px-3 text-xs text-neutral-400 text-right whitespace-nowrap">${escapeHtml(dateStr)}</td>
+                            <td class="py-2 pl-2 text-right">${actionHtml}</td>
                         </tr>
                     `;
                 }).join('');
@@ -314,7 +482,8 @@ export function renderObjectionsContentHTML(
                                             <th class="py-1 pr-3 font-semibold">Kelime</th>
                                             <th class="py-1 px-3 font-semibold">Tür</th>
                                             <th class="py-1 px-3 font-semibold text-right">Adet</th>
-                                            <th class="py-1 pl-3 font-semibold text-right">Son Bildirim</th>
+                                            <th class="py-1 px-3 font-semibold text-right">Son Bildirim</th>
+                                            <th class="py-1 pl-2 font-semibold text-right">İşlem</th>
                                         </tr>
                                     </thead>
                                     <tbody>
