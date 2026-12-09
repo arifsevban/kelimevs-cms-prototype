@@ -186,6 +186,7 @@ import {
     browserLocalPersistence
 } from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js';
 import { validateQuestionPool } from './pool-validator.js';
+import { fetchObjections, processObjectionsGroups, renderObjectionsContentHTML } from './objections.js';
 
 function toTurkishLowerCase(str) {
     if (!str) return '';
@@ -370,6 +371,24 @@ const exportBackupBtn = document.getElementById('export-backup-btn');
 const importBackupInput = document.getElementById('import-backup-input');
 const importOverwriteCheckbox = document.getElementById('import-overwrite-checkbox');
 const validatePoolBtn = document.getElementById('validate-pool-btn');
+const openObjectionsBtn = document.getElementById('open-objections-btn');
+const objectionsModal = document.getElementById('objections-modal');
+const objectionsCard = document.getElementById('objections-card');
+const objectionsBackdrop = document.getElementById('objections-backdrop');
+const objectionsCloseBtn = document.getElementById('objections-close-btn');
+const objectionsCountSpan = document.getElementById('objections-count');
+const objectionsTokenInput = document.getElementById('objections-token-input');
+const objectionsFetchBtn = document.getElementById('objections-fetch-btn');
+const objectionsTypeFilter = document.getElementById('objections-type-filter');
+const objectionsSortSelect = document.getElementById('objections-sort-select');
+const objectionsLimitSelect = document.getElementById('objections-limit-select');
+const objectionsListContainer = document.getElementById('objections-list-container');
+
+let objectionsAdminToken = ''; // Yalnızca bellekte tutulur, localStorage'a yazılmaz
+let objectionsRawGroups = [];
+let objectionsHasFetched = false;
+let objectionsLoading = false;
+let objectionsError = '';
 
 // Auth and Sync DOM Elements
 const syncGameBtn = document.getElementById('sync-game-btn');
@@ -1468,6 +1487,110 @@ function closeViewAllModal(immediate = false) {
     }
 }
 
+function renderObjectionsList() {
+    if (!objectionsListContainer) return;
+
+    const typeFilter = objectionsTypeFilter ? objectionsTypeFilter.value : 'all';
+    const sortBy = objectionsSortSelect ? objectionsSortSelect.value : 'most_reported';
+
+    const items = processObjectionsGroups(objectionsRawGroups, {
+        questionsIndex,
+        typeFilter,
+        sortBy
+    });
+
+    if (objectionsCountSpan) {
+        objectionsCountSpan.textContent = `${items.length} soru`;
+    }
+
+    objectionsListContainer.innerHTML = renderObjectionsContentHTML({
+        loading: objectionsLoading,
+        error: objectionsError,
+        items,
+        hasFetched: objectionsHasFetched
+    }, escapeHtml);
+
+    if (window.lucide) lucide.createIcons();
+}
+
+async function loadObjections() {
+    if (!currentUser) {
+        showToast('Geri bildirimleri görüntülemek için önce yönetici girişi yapmalısınız.', 'error');
+        return;
+    }
+
+    if (objectionsTokenInput) {
+        objectionsAdminToken = objectionsTokenInput.value.trim();
+    }
+
+    const limit = objectionsLimitSelect ? objectionsLimitSelect.value : 50;
+    const typeFilter = objectionsTypeFilter ? objectionsTypeFilter.value : 'all';
+
+    objectionsLoading = true;
+    objectionsError = '';
+    renderObjectionsList();
+
+    const result = await fetchObjections({
+        token: objectionsAdminToken,
+        limit,
+        type: typeFilter
+    });
+
+    objectionsLoading = false;
+    objectionsHasFetched = true;
+
+    if (!result.ok) {
+        objectionsError = result.error || 'Geri bildirimler alınamadı.';
+        objectionsRawGroups = [];
+    } else {
+        objectionsError = '';
+        objectionsRawGroups = result.groups;
+    }
+
+    renderObjectionsList();
+}
+
+function openObjectionsModal() {
+    if (!currentUser) {
+        showToast('Geri bildirimleri görüntülemek için önce yönetici girişi yapmalısınız.', 'error');
+        return;
+    }
+    if (!objectionsModal || !objectionsCard) return;
+
+    if (objectionsTokenInput && !objectionsTokenInput.value && objectionsAdminToken) {
+        objectionsTokenInput.value = objectionsAdminToken;
+    }
+
+    objectionsModal.classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+    requestAnimationFrame(() => {
+        objectionsCard.classList.remove('scale-95', 'opacity-0');
+        objectionsCard.classList.add('scale-100', 'opacity-100');
+    });
+
+    if (objectionsAdminToken && !objectionsHasFetched) {
+        loadObjections();
+    } else {
+        renderObjectionsList();
+    }
+}
+
+function closeObjectionsModal(immediate = false) {
+    if (!objectionsModal || !objectionsCard) return;
+    objectionsCard.classList.remove('scale-100', 'opacity-100');
+    objectionsCard.classList.add('scale-95', 'opacity-0');
+    document.body.classList.remove('overflow-hidden');
+    if (immediate) {
+        objectionsModal.classList.add('hidden');
+        if (objectionsListContainer) objectionsListContainer.innerHTML = '';
+    } else {
+        setTimeout(() => {
+            objectionsModal.classList.add('hidden');
+            if (objectionsListContainer) objectionsListContainer.innerHTML = '';
+        }, 200);
+    }
+}
+
 function renderViewAllQuestionList() {
     setupListEventDelegation();
     const questionSearchQuery = viewAllSearchQuestionInput ? toTurkishLowerCase(viewAllSearchQuestionInput.value) : '';
@@ -1675,6 +1798,11 @@ function updateAuthUI(user) {
             authHeaderSection.classList.remove('flex');
         }
         if (authPasswordInput) authPasswordInput.value = '';
+        objectionsAdminToken = '';
+        objectionsRawGroups = [];
+        objectionsHasFetched = false;
+        objectionsError = '';
+        if (objectionsTokenInput) objectionsTokenInput.value = '';
     }
     if (window.lucide) lucide.createIcons();
 }
@@ -1711,6 +1839,11 @@ async function loginUser(email, password) {
         await signInWithEmailAndPassword(auth, email, password);
         showToast("Yönetici girişi başarılı!", "success");
         if (authPasswordInput) authPasswordInput.value = '';
+        objectionsAdminToken = '';
+        objectionsRawGroups = [];
+        objectionsHasFetched = false;
+        objectionsError = '';
+        if (objectionsTokenInput) objectionsTokenInput.value = '';
         if (configPanel && !configPanel.classList.contains('hidden')) {
             configPanel.classList.add('hidden');
         }
@@ -2826,6 +2959,66 @@ if (importBackupInput) {
     };
 }
 
+if (openObjectionsBtn) {
+    openObjectionsBtn.onclick = () => openObjectionsModal();
+}
+
+if (objectionsCloseBtn) {
+    objectionsCloseBtn.onclick = () => closeObjectionsModal();
+}
+
+if (objectionsBackdrop) {
+    objectionsBackdrop.onclick = () => closeObjectionsModal();
+}
+
+if (objectionsFetchBtn) {
+    objectionsFetchBtn.onclick = () => loadObjections();
+}
+
+if (objectionsTokenInput) {
+    objectionsTokenInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            loadObjections();
+        }
+    });
+}
+
+if (objectionsTypeFilter) {
+    objectionsTypeFilter.onchange = () => {
+        if (objectionsHasFetched) {
+            loadObjections();
+        } else {
+            renderObjectionsList();
+        }
+    };
+}
+
+if (objectionsSortSelect) {
+    objectionsSortSelect.onchange = () => renderObjectionsList();
+}
+
+if (objectionsLimitSelect) {
+    objectionsLimitSelect.onchange = () => {
+        if (objectionsHasFetched || objectionsAdminToken) {
+            loadObjections();
+        }
+    };
+}
+
+if (objectionsListContainer) {
+    objectionsListContainer.addEventListener('click', (e) => {
+        const editBtn = e.target.closest('.objection-edit-q-btn');
+        if (!editBtn) return;
+        const qId = editBtn.getAttribute('data-qid');
+        const q = questionsIndex.find(item => item.id === qId);
+        if (q) {
+            closeObjectionsModal(true);
+            startEditQuestion(q);
+        }
+    });
+}
+
 async function initApp() {
     const activeConfig = loadConfigFromStorage();
     if (activeConfig) {
@@ -2846,7 +3039,9 @@ async function initApp() {
 
     window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-            if (!customExportModal.classList.contains('hidden')) {
+            if (objectionsModal && !objectionsModal.classList.contains('hidden')) {
+                closeObjectionsModal();
+            } else if (!customExportModal.classList.contains('hidden')) {
                 closeCustomExportModal();
             } else if (!viewAllModal.classList.contains('hidden')) {
                 closeViewAllModal();
