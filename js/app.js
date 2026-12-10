@@ -193,6 +193,14 @@ import {
     processObjectionsGroups,
     renderObjectionsContentHTML
 } from './objections.js';
+import {
+    fetchUserReports,
+    setUserPhotoBlock,
+    deleteUserReports,
+    updateReportPhotoBlocked,
+    removeUserReportFromList,
+    renderUserReportsContentHTML
+} from './userReports.js';
 
 function toTurkishLowerCase(str) {
     if (!str) return '';
@@ -390,13 +398,34 @@ const objectionsSortSelect = document.getElementById('objections-sort-select');
 const objectionsLimitSelect = document.getElementById('objections-limit-select');
 const objectionsListContainer = document.getElementById('objections-list-container');
 
-let objectionsAdminToken = ''; // Yalnızca bellekte tutulur, localStorage'a yazılmaz
+let sharedAdminToken = ''; // Geri Bildirimler ve Şikayetler arasında yalnızca bellekte paylaşılır
 let objectionsRawGroups = [];
 let objectionsHasFetched = false;
 let objectionsLoading = false;
 let objectionsError = '';
 let objectionsConfirmTarget = null;
 let objectionsDeletingTarget = null;
+
+const openReportsBtn = document.getElementById('open-reports-btn');
+const reportsModal = document.getElementById('reports-modal');
+const reportsCard = document.getElementById('reports-card');
+const reportsBackdrop = document.getElementById('reports-backdrop');
+const reportsCloseBtn = document.getElementById('reports-close-btn');
+const reportsCountSpan = document.getElementById('reports-count');
+const reportsTokenInput = document.getElementById('reports-token-input');
+const reportsFetchBtn = document.getElementById('reports-fetch-btn');
+const reportsReasonFilter = document.getElementById('reports-reason-filter');
+const reportsBlockedFilter = document.getElementById('reports-blocked-filter');
+const reportsLimitSelect = document.getElementById('reports-limit-select');
+const reportsListContainer = document.getElementById('reports-list-container');
+
+let reportsRawList = [];
+let reportsTotalCount = 0;
+let reportsHasFetched = false;
+let reportsLoading = false;
+let reportsError = '';
+let reportsConfirmAction = null;
+let reportsBusyUid = null;
 
 // Auth and Sync DOM Elements
 const syncGameBtn = document.getElementById('sync-game-btn');
@@ -1530,7 +1559,8 @@ async function loadObjections() {
     }
 
     if (objectionsTokenInput) {
-        objectionsAdminToken = objectionsTokenInput.value.trim();
+        sharedAdminToken = objectionsTokenInput.value.trim();
+        if (reportsTokenInput) reportsTokenInput.value = sharedAdminToken;
     }
 
     const limit = objectionsLimitSelect ? objectionsLimitSelect.value : 50;
@@ -1541,7 +1571,7 @@ async function loadObjections() {
     renderObjectionsList();
 
     const result = await fetchObjections({
-        token: objectionsAdminToken,
+        token: sharedAdminToken,
         limit,
         type: typeFilter
     });
@@ -1567,8 +1597,8 @@ function openObjectionsModal() {
     }
     if (!objectionsModal || !objectionsCard) return;
 
-    if (objectionsTokenInput && !objectionsTokenInput.value && objectionsAdminToken) {
-        objectionsTokenInput.value = objectionsAdminToken;
+    if (objectionsTokenInput && !objectionsTokenInput.value && sharedAdminToken) {
+        objectionsTokenInput.value = sharedAdminToken;
     }
 
     objectionsModal.classList.remove('hidden');
@@ -1578,7 +1608,7 @@ function openObjectionsModal() {
         objectionsCard.classList.add('scale-100', 'opacity-100');
     });
 
-    if (objectionsAdminToken && !objectionsHasFetched) {
+    if (sharedAdminToken && !objectionsHasFetched) {
         loadObjections();
     } else {
         renderObjectionsList();
@@ -1599,6 +1629,114 @@ function closeObjectionsModal(immediate = false) {
         setTimeout(() => {
             objectionsModal.classList.add('hidden');
             if (objectionsListContainer) objectionsListContainer.innerHTML = '';
+        }, 200);
+    }
+}
+
+function renderUserReportsList() {
+    if (!reportsListContainer) return;
+
+    const reasonFilter = reportsReasonFilter ? reportsReasonFilter.value : 'all';
+
+    if (reportsCountSpan) {
+        const countText = reportsHasFetched ? reportsTotalCount : 0;
+        reportsCountSpan.textContent = `${countText} kullanıcı`;
+    }
+
+    reportsListContainer.innerHTML = renderUserReportsContentHTML({
+        loading: reportsLoading,
+        error: reportsError,
+        reports: reportsRawList,
+        hasFetched: reportsHasFetched,
+        reasonFilter,
+        confirmAction: reportsConfirmAction,
+        busyUid: reportsBusyUid
+    }, escapeHtml);
+
+    if (window.lucide) lucide.createIcons();
+}
+
+async function loadUserReports() {
+    if (!currentUser) {
+        showToast('Şikayetleri görüntülemek için önce yönetici girişi yapmalısınız.', 'error');
+        return;
+    }
+
+    if (reportsTokenInput) {
+        sharedAdminToken = reportsTokenInput.value.trim();
+        if (objectionsTokenInput) objectionsTokenInput.value = sharedAdminToken;
+    }
+
+    const limit = reportsLimitSelect ? reportsLimitSelect.value : 50;
+    const reason = reportsReasonFilter ? reportsReasonFilter.value : 'all';
+    const blocked = reportsBlockedFilter ? reportsBlockedFilter.value : 'all';
+
+    reportsLoading = true;
+    reportsError = '';
+    renderUserReportsList();
+
+    const result = await fetchUserReports({
+        token: sharedAdminToken,
+        limit,
+        reason,
+        blocked
+    });
+
+    reportsLoading = false;
+    reportsHasFetched = true;
+
+    if (!result.ok) {
+        reportsError = result.error || 'İşlem yapılamadı, tekrar dene';
+        reportsRawList = [];
+        reportsTotalCount = 0;
+    } else {
+        reportsError = '';
+        reportsRawList = result.reports;
+        reportsTotalCount = result.total;
+    }
+
+    renderUserReportsList();
+}
+
+function openReportsModal() {
+    if (!currentUser) {
+        showToast('Şikayetleri görüntülemek için önce yönetici girişi yapmalısınız.', 'error');
+        return;
+    }
+    if (!reportsModal || !reportsCard) return;
+
+    if (reportsTokenInput && !reportsTokenInput.value && sharedAdminToken) {
+        reportsTokenInput.value = sharedAdminToken;
+    }
+
+    reportsModal.classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+    requestAnimationFrame(() => {
+        reportsCard.classList.remove('scale-95', 'opacity-0');
+        reportsCard.classList.add('scale-100', 'opacity-100');
+    });
+
+    if (sharedAdminToken && !reportsHasFetched) {
+        loadUserReports();
+    } else {
+        renderUserReportsList();
+    }
+}
+
+function closeReportsModal(immediate = false) {
+    if (!reportsModal || !reportsCard) return;
+    reportsConfirmAction = null;
+    reportsBusyUid = null;
+    reportsCard.classList.remove('scale-100', 'opacity-100');
+    reportsCard.classList.add('scale-95', 'opacity-0');
+    document.body.classList.remove('overflow-hidden');
+    if (immediate) {
+        reportsModal.classList.add('hidden');
+        if (reportsListContainer) reportsListContainer.innerHTML = '';
+    } else {
+        setTimeout(() => {
+            reportsModal.classList.add('hidden');
+            if (reportsListContainer) reportsListContainer.innerHTML = '';
         }, 200);
     }
 }
@@ -1810,13 +1948,20 @@ function updateAuthUI(user) {
             authHeaderSection.classList.remove('flex');
         }
         if (authPasswordInput) authPasswordInput.value = '';
-        objectionsAdminToken = '';
+        sharedAdminToken = '';
         objectionsRawGroups = [];
         objectionsHasFetched = false;
         objectionsError = '';
         objectionsConfirmTarget = null;
         objectionsDeletingTarget = null;
         if (objectionsTokenInput) objectionsTokenInput.value = '';
+        reportsRawList = [];
+        reportsTotalCount = 0;
+        reportsHasFetched = false;
+        reportsError = '';
+        reportsConfirmAction = null;
+        reportsBusyUid = null;
+        if (reportsTokenInput) reportsTokenInput.value = '';
     }
     if (window.lucide) lucide.createIcons();
 }
@@ -1853,13 +1998,20 @@ async function loginUser(email, password) {
         await signInWithEmailAndPassword(auth, email, password);
         showToast("Yönetici girişi başarılı!", "success");
         if (authPasswordInput) authPasswordInput.value = '';
-        objectionsAdminToken = '';
+        sharedAdminToken = '';
         objectionsRawGroups = [];
         objectionsHasFetched = false;
         objectionsError = '';
         objectionsConfirmTarget = null;
         objectionsDeletingTarget = null;
         if (objectionsTokenInput) objectionsTokenInput.value = '';
+        reportsRawList = [];
+        reportsTotalCount = 0;
+        reportsHasFetched = false;
+        reportsError = '';
+        reportsConfirmAction = null;
+        reportsBusyUid = null;
+        if (reportsTokenInput) reportsTokenInput.value = '';
         if (configPanel && !configPanel.classList.contains('hidden')) {
             configPanel.classList.add('hidden');
         }
@@ -3016,7 +3168,7 @@ if (objectionsSortSelect) {
 
 if (objectionsLimitSelect) {
     objectionsLimitSelect.onchange = () => {
-        if (objectionsHasFetched || objectionsAdminToken) {
+        if (objectionsHasFetched || sharedAdminToken) {
             loadObjections();
         }
     };
@@ -3063,8 +3215,9 @@ if (objectionsListContainer) {
                 type: confirmBtn.getAttribute('data-type') || ''
             };
 
-            if (objectionsTokenInput && !objectionsAdminToken) {
-                objectionsAdminToken = objectionsTokenInput.value.trim();
+            if (objectionsTokenInput && !sharedAdminToken) {
+                sharedAdminToken = objectionsTokenInput.value.trim();
+                if (reportsTokenInput) reportsTokenInput.value = sharedAdminToken;
             }
 
             objectionsConfirmTarget = null;
@@ -3072,7 +3225,7 @@ if (objectionsListContainer) {
             renderObjectionsList();
 
             const res = await deleteObjection({
-                token: objectionsAdminToken,
+                token: sharedAdminToken,
                 questionId: target.questionId,
                 normalizedWord: target.normalizedWord,
                 type: target.type
@@ -3088,6 +3241,152 @@ if (objectionsListContainer) {
 
             objectionsRawGroups = removeObjectionItemFromGroups(objectionsRawGroups, target);
             renderObjectionsList();
+        }
+    });
+}
+
+if (openReportsBtn) {
+    openReportsBtn.onclick = () => openReportsModal();
+}
+
+if (reportsCloseBtn) {
+    reportsCloseBtn.onclick = () => closeReportsModal();
+}
+
+if (reportsBackdrop) {
+    reportsBackdrop.onclick = () => closeReportsModal();
+}
+
+if (reportsFetchBtn) {
+    reportsFetchBtn.onclick = () => loadUserReports();
+}
+
+if (reportsTokenInput) {
+    reportsTokenInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            loadUserReports();
+        }
+    });
+}
+
+[reportsReasonFilter, reportsBlockedFilter, reportsLimitSelect].forEach((el) => {
+    if (el) {
+        el.onchange = () => {
+            if (reportsHasFetched || sharedAdminToken) {
+                loadUserReports();
+            }
+        };
+    }
+});
+
+if (reportsListContainer) {
+    reportsListContainer.addEventListener('click', async (e) => {
+        const copyBtn = e.target.closest('.report-copy-uid-btn');
+        if (copyBtn) {
+            const uid = copyBtn.getAttribute('data-uid') || '';
+            if (uid && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                try {
+                    await navigator.clipboard.writeText(uid);
+                    showToast('Kullanıcı kimliği kopyalandı.', 'success');
+                } catch {
+                    showToast('Kopyalanamadı.', 'error');
+                }
+            }
+            return;
+        }
+
+        if (reportsBusyUid) return;
+
+        const photoBtn = e.target.closest('.report-photo-block-btn');
+        if (photoBtn) {
+            reportsConfirmAction = {
+                uid: photoBtn.getAttribute('data-uid') || '',
+                kind: 'photo_block',
+                blocked: photoBtn.getAttribute('data-next-blocked') === 'true'
+            };
+            renderUserReportsList();
+            return;
+        }
+
+        const deleteReasonBtn = e.target.closest('.report-delete-reason-btn');
+        if (deleteReasonBtn) {
+            reportsConfirmAction = {
+                uid: deleteReasonBtn.getAttribute('data-uid') || '',
+                kind: 'delete_reason',
+                reason: deleteReasonBtn.getAttribute('data-reason') || ''
+            };
+            renderUserReportsList();
+            return;
+        }
+
+        const deleteAllBtn = e.target.closest('.report-delete-all-btn');
+        if (deleteAllBtn) {
+            reportsConfirmAction = {
+                uid: deleteAllBtn.getAttribute('data-uid') || '',
+                kind: 'delete_all',
+                reason: ''
+            };
+            renderUserReportsList();
+            return;
+        }
+
+        const cancelBtn = e.target.closest('.report-action-cancel-btn');
+        if (cancelBtn) {
+            reportsConfirmAction = null;
+            renderUserReportsList();
+            return;
+        }
+
+        const confirmBtn = e.target.closest('.report-action-confirm-btn');
+        if (confirmBtn && reportsConfirmAction) {
+            const action = reportsConfirmAction;
+            if (reportsTokenInput && !sharedAdminToken) {
+                sharedAdminToken = reportsTokenInput.value.trim();
+                if (objectionsTokenInput) objectionsTokenInput.value = sharedAdminToken;
+            }
+
+            reportsConfirmAction = null;
+            reportsBusyUid = action.uid;
+            renderUserReportsList();
+
+            let res;
+            if (action.kind === 'photo_block') {
+                res = await setUserPhotoBlock({
+                    token: sharedAdminToken,
+                    uid: action.uid,
+                    blocked: action.blocked
+                });
+            } else {
+                res = await deleteUserReports({
+                    token: sharedAdminToken,
+                    uid: action.uid,
+                    reason: action.kind === 'delete_reason' ? action.reason : ''
+                });
+            }
+
+            reportsBusyUid = null;
+
+            if (!res.ok) {
+                showToast(res.error || 'İşlem yapılamadı, tekrar dene', 'error');
+                if (res.status === 410) {
+                    reportsRawList = removeUserReportFromList(reportsRawList, action.uid, 'all');
+                    reportsTotalCount = Math.max(reportsTotalCount - 1, 0);
+                }
+                renderUserReportsList();
+                return;
+            }
+
+            if (action.kind === 'photo_block') {
+                reportsRawList = updateReportPhotoBlocked(reportsRawList, action.uid, res.photoBlocked);
+                renderUserReportsList();
+            } else if (action.kind === 'delete_reason') {
+                await loadUserReports();
+            } else {
+                reportsRawList = removeUserReportFromList(reportsRawList, action.uid, 'all');
+                reportsTotalCount = Math.max(reportsTotalCount - 1, 0);
+                renderUserReportsList();
+            }
         }
     });
 }
@@ -3112,7 +3411,9 @@ async function initApp() {
 
     window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-            if (objectionsModal && !objectionsModal.classList.contains('hidden')) {
+            if (reportsModal && !reportsModal.classList.contains('hidden')) {
+                closeReportsModal();
+            } else if (objectionsModal && !objectionsModal.classList.contains('hidden')) {
                 closeObjectionsModal();
             } else if (!customExportModal.classList.contains('hidden')) {
                 closeCustomExportModal();
