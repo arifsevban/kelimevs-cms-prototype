@@ -25,61 +25,52 @@
     <div class="max-w-6xl mx-auto px-4 pt-8 pb-2 relative z-10">
 
         <header
-            class="sticky top-0 z-40 bg-black/80 backdrop-blur-md py-4 mb-8 border-b border-neutral-800/80 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-                <h1 class="text-2xl md:text-3xl font-display font-extrabold tracking-tight text-white">
+            class="sticky top-0 z-40 bg-black/80 backdrop-blur-md py-4 mb-8 border-b border-neutral-800/80 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div class="shrink-0">
+                <h1 class="text-2xl md:text-3xl font-display font-extrabold tracking-tight text-white whitespace-nowrap">
                     KelimeVS CMS
                 </h1>
-                <p class="text-xs text-neutral-400 font-medium tracking-wide uppercase mt-0.5">Soru Yönetim
+                <p class="text-xs text-neutral-400 font-medium tracking-wide uppercase mt-0.5 whitespace-nowrap">Soru Yönetim
                     Paneli
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap lg:flex-nowrap items-center gap-2">
                 <span id="db-status-badge"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-neutral-900 text-neutral-400 border border-neutral-800">
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-neutral-900 text-neutral-400 border border-neutral-800 whitespace-nowrap shrink-0">
                     <span class="w-2 h-2 rounded-full bg-neutral-600 animate-pulse"></span>
                     Bağlantı Yok
                 </span>
 
                 <button type="button" id="sync-game-btn"
-                    class="px-3 py-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
+                    class="px-2.5 py-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     title="İçerik sürümünü hemen güncelle ve oyuna yansıt (content_version)">
                     <i data-lucide="zap" class="w-3.5 h-3.5"></i>
                     <span>Oyuna Yansıt</span>
                 </button>
 
                 <button type="button" id="validate-pool-btn"
-                    class="px-3 py-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
+                    class="px-2.5 py-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     title="Canlı soru havuzunu doğrulama kurallarına göre denetle (salt okunur)">
                     <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
                     <span>Havuzu Doğrula</span>
                 </button>
 
                 <button type="button" id="open-objections-btn"
-                    class="px-3 py-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
+                    class="px-2.5 py-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     title="Oyuncu geri bildirimlerini ve itirazlarını görüntüle">
                     <i data-lucide="message-square-warning" class="w-3.5 h-3.5"></i>
                     <span>Geri Bildirimler</span>
                 </button>
 
                 <button type="button" id="open-reports-btn"
-                    class="px-3 py-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
+                    class="px-2.5 py-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     title="Şikayet edilen kullanıcıları ve profil fotoğraflarını yönet">
                     <i data-lucide="flag" class="w-3.5 h-3.5"></i>
                     <span>Şikayetler</span>
                 </button>
 
-                <div id="auth-header-section" class="hidden items-center gap-2">
-                    <button type="button" id="header-logout-btn"
-                        class="px-3 py-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-300 hover:text-white rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
-                        title="Oturumu Kapat">
-                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-                        <span>Çıkış Yap</span>
-                    </button>
-                </div>
-
-                <div class="relative group">
+                <div class="relative group shrink-0">
                     <button type="button" id="export-backup-btn"
                         class="p-2.5 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white text-sm font-medium transition cursor-pointer flex items-center justify-center"
                         title="Verileri Yedekle (JSON)">
@@ -92,7 +83,7 @@
                     </button>
                 </div>
 
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-1.5 shrink-0">
                     <label id="import-backup-label"
                         class="p-2.5 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white text-sm font-medium transition cursor-pointer flex items-center justify-center"
                         title="Verileri İçe Aktar (JSON)">
@@ -100,18 +91,25 @@
                         <input type="file" id="import-backup-input" accept=".json,application/json" class="hidden">
                     </label>
 
-                        <label
-                        class="flex items-center gap-1.5 px-3 py-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white cursor-pointer select-none transition"
+                    <label
+                        class="flex items-center gap-1.5 px-2.5 py-2 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white cursor-pointer select-none transition"
                         title="İçe aktarma sırasında aynı kategori ve ID varsa yeni kopya üretmek yerine üzerine yazar">
                         <input type="checkbox" id="import-overwrite-checkbox"
-                        class="w-3.5 h-3.5 accent-neutral-400 rounded bg-black border-neutral-800 cursor-pointer">
+                            class="w-3.5 h-3.5 accent-neutral-400 rounded bg-black border-neutral-800 cursor-pointer">
                         <span class="text-xs font-semibold whitespace-nowrap">Üzerine Yaz</span>
                     </label>
                 </div>
 
+                <div id="auth-header-section" class="hidden items-center shrink-0">
+                    <button type="button" id="header-logout-btn"
+                        class="p-2.5 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-300 hover:text-white rounded-xl transition cursor-pointer flex items-center justify-center"
+                        title="Oturumu Kapat" aria-label="Çıkış Yap">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
                 <button id="toggle-config-btn"
-                    class="p-2.5 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl
-                    text-neutral-300 hover:text-white transition cursor-pointer flex items-center justify-center"
+                    class="p-2.5 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 rounded-xl text-neutral-300 hover:text-white transition cursor-pointer flex items-center justify-center shrink-0"
                     title="Firebase Ayarları" aria-label="Firebase Ayarları">
                     <i data-lucide="settings" class="w-4 h-4"></i>
                 </button>
