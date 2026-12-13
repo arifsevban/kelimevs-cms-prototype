@@ -212,4 +212,106 @@ await test('deleteUserReports: tümü ve tek sebep sorgusu, yerel liste kaldırm
     assert.equal(afterAll.length, 1);
 });
 
+await test('otherDetails: dolu liste, XSS kaçışlama, satır sonu ve uzun metin taşma sınıfları', async () => {
+    const reports = [
+        {
+            uid: 'u_det',
+            nickname: 'TestOyuncu',
+            photoUrl: null,
+            useGooglePhoto: true,
+            photoBlocked: false,
+            reporterCount: 3,
+            totalReports: 5,
+            byReason: { inappropriate_nickname: 0, cheating: 0, profile_photo: 0, other: 5 },
+            lastReportedAtMs: 1733800000000,
+            otherDetails: [
+                {
+                    id: 'd1',
+                    details: 'İlk satır\nİkinci satır',
+                    createdAt: 1733800000000
+                },
+                {
+                    id: 'd"2<x>',
+                    details: '<script>alert(1)</script><img onerror=alert(1)>"><svg onload=alert(1)>&lt;b&gt;',
+                    createdAt: 1733799000000
+                },
+                {
+                    id: 'd3',
+                    details: 'a'.repeat(120),
+                    createdAt: 1733798000000
+                }
+            ]
+        }
+    ];
+
+    const htmlAll = renderUserReportsContentHTML({ hasFetched: true, reports, reasonFilter: 'all' });
+    assert.ok(htmlAll.includes('Diğer açıklamalar (3)'));
+    assert.ok(!htmlAll.includes('<details open'));
+    assert.ok(!htmlAll.includes('en yeni 10 açıklama'));
+    assert.ok(htmlAll.includes('İlk satır\nİkinci satır'));
+    assert.ok(htmlAll.includes('whitespace-pre-wrap'));
+    assert.ok(htmlAll.includes('break-words'));
+    assert.ok(htmlAll.includes('[overflow-wrap:anywhere]'));
+    assert.ok(htmlAll.includes('max-h-56 overflow-y-auto'));
+
+    // XSS kaçışlama kontrolü: çalışabilir etiket YOK
+    assert.ok(!htmlAll.includes('<script>'));
+    assert.ok(!htmlAll.includes('<img onerror='));
+    assert.ok(!htmlAll.includes('<svg onload='));
+    assert.ok(htmlAll.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    assert.ok(htmlAll.includes('&lt;img onerror=alert(1)&gt;'));
+    assert.ok(htmlAll.includes('&quot;&gt;&lt;svg onload=alert(1)&gt;'));
+    assert.ok(htmlAll.includes('&amp;lt;b&amp;gt;'));
+    assert.ok(htmlAll.includes('data-detail-id="d&quot;2&lt;x&gt;"'));
+
+    // reason='other' iken <details open>
+    const htmlOther = renderUserReportsContentHTML({ hasFetched: true, reports, reasonFilter: 'other' });
+    assert.ok(htmlOther.includes('<details open'));
+});
+
+await test('otherDetails: yok/null/boş/dizi olmayan (eski sunucu) ve 10 kayıt notu', async () => {
+    const legacyReports = [
+        { uid: 'u1', nickname: 'A', byReason: { other: 1 } },
+        { uid: 'u2', nickname: 'B', byReason: { other: 1 }, otherDetails: null },
+        { uid: 'u3', nickname: 'C', byReason: { other: 1 }, otherDetails: [] },
+        { uid: 'u4', nickname: 'D', byReason: { other: 1 }, otherDetails: 'gecersiz' }
+    ];
+    const htmlLegacy = renderUserReportsContentHTML({ hasFetched: true, reports: legacyReports });
+    assert.ok(!htmlLegacy.includes('<details'));
+    assert.ok(!htmlLegacy.includes('Diğer açıklamalar'));
+
+    const tenItems = Array.from({ length: 10 }, (_, idx) => ({
+        id: `d_${idx}`,
+        details: `Açıklama ${idx + 1}`,
+        createdAt: 1733800000000 - idx * 1000
+    }));
+    const htmlTen = renderUserReportsContentHTML({
+        hasFetched: true,
+        reports: [{ uid: 'u10', nickname: 'Onlu', byReason: { other: 12 }, otherDetails: tenItems }]
+    });
+    assert.ok(htmlTen.includes('Diğer açıklamalar (10)'));
+    assert.ok(htmlTen.includes('en yeni 10 açıklama'));
+});
+
+await test('removeUserReportFromList: other kapatılınca otherDetails boşalır, cheating kapatılınca korunur', async () => {
+    const sampleDetails = [{ id: 'd1', details: 'Serbest açıklama', createdAt: 1733800000000 }];
+    const list = [
+        {
+            uid: 'u_mix',
+            byReason: { cheating: 2, other: 1 },
+            otherDetails: sampleDetails
+        }
+    ];
+
+    const afterCheating = removeUserReportFromList(list, 'u_mix', 'cheating');
+    assert.equal(afterCheating.length, 1);
+    assert.equal(afterCheating[0].byReason.cheating, 0);
+    assert.deepEqual(afterCheating[0].otherDetails, sampleDetails);
+
+    const afterOther = removeUserReportFromList(list, 'u_mix', 'other');
+    assert.equal(afterOther.length, 1);
+    assert.equal(afterOther[0].byReason.other, 0);
+    assert.deepEqual(afterOther[0].otherDetails, []);
+});
+
 console.log(`\nToplam ${passed} test başarıyla geçti.`);

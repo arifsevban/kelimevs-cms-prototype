@@ -272,10 +272,14 @@ export function removeUserReportFromList(reports, uid, reason = 'all') {
         const nextByReason = { ...(r.byReason || {}), [reason]: 0 };
         const hasAnyRemaining = Object.values(nextByReason).some((v) => Number(v) > 0);
         if (hasAnyRemaining) {
-            next.push({
+            const updated = {
                 ...r,
                 byReason: nextByReason
-            });
+            };
+            if (reason === 'other') {
+                updated.otherDetails = [];
+            }
+            next.push(updated);
         }
     }
     return next;
@@ -369,6 +373,29 @@ export function renderUserReportsContentHTML(
                     </span>`;
                 }).join('');
 
+                const otherDetails = Array.isArray(r && r.otherDetails)
+                    ? r.otherDetails.filter((d) => d && typeof d.details === 'string' && d.details.trim().length > 0)
+                    : [];
+
+                const otherDetailsHtml = otherDetails.length > 0
+                    ? `<details${reasonFilter === 'other' ? ' open' : ''} class="mt-2 bg-neutral-950/70 border border-neutral-800 rounded-xl p-2.5 text-xs min-w-0">
+                            <summary class="cursor-pointer select-none font-semibold text-neutral-300 hover:text-white flex flex-wrap items-center justify-between gap-2">
+                                <span>Diğer açıklamalar (${otherDetails.length})</span>
+                                ${otherDetails.length === 10 ? '<span class="text-[10px] font-normal text-neutral-500">en yeni 10 açıklama</span>' : ''}
+                            </summary>
+                            <div class="mt-2 space-y-2 max-h-56 overflow-y-auto pr-1 min-w-0">
+                                ${otherDetails.map((d) => {
+                                    const dDate = formatTimestampTr(d.createdAt);
+                                    const idAttr = d.id !== undefined && d.id !== null ? ` data-detail-id="${escapeHtml(d.id)}"` : '';
+                                    return `<div${idAttr} class="p-2 bg-black/70 border border-neutral-800/80 rounded-lg space-y-1 min-w-0">
+                                        <div class="text-[10px] text-neutral-500 font-mono">${escapeHtml(dDate)}</div>
+                                        <p class="text-xs text-neutral-200 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHtml(d.details)}</p>
+                                    </div>`;
+                                }).join('')}
+                            </div>
+                       </details>`
+                    : '';
+
                 const statusBadges = [
                     photoBlocked
                         ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-600 text-white border border-red-600">Fotoğraf gizli</span>'
@@ -437,10 +464,10 @@ export function renderUserReportsContentHTML(
                            </div>`;
 
                 return `
-                    <div class="bg-black border border-neutral-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                        <div class="flex items-start gap-4 min-w-0">
+                    <div class="bg-black border border-neutral-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
+                        <div class="flex items-start gap-4 min-w-0 flex-1">
                             ${photoHtml}
-                            <div class="space-y-2 min-w-0">
+                            <div class="space-y-2 min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <h4 class="text-base font-bold text-white truncate">${escapeHtml(nickname)}</h4>
                                     ${statusBadges}
@@ -462,6 +489,7 @@ export function renderUserReportsContentHTML(
                                 <div class="flex flex-wrap gap-1.5 pt-0.5">
                                     ${reasonBadges}
                                 </div>
+                                ${otherDetailsHtml}
                             </div>
                         </div>
 
