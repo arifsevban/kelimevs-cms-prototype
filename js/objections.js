@@ -3,6 +3,8 @@
  * Salt okunur: GET https://api.riestudio.com.tr/admin/objections
  */
 
+import { getToken, clearToken } from './adminAuth.js';
+
 export const OBJECTIONS_API_URL = 'https://api.riestudio.com.tr/admin/objections';
 
 export const OBJECTION_TYPE_META = {
@@ -52,9 +54,10 @@ export async function fetchObjections(
     { token, limit = 50, questionId = '', type = '' } = {},
     fetchImpl = globalThis.fetch
 ) {
-    const cleanToken = typeof token === 'string' ? token.trim() : '';
+    const resolvedToken = token !== undefined ? token : getToken();
+    const cleanToken = typeof resolvedToken === 'string' ? resolvedToken.trim() : '';
     if (!cleanToken) {
-        return { ok: false, status: 401, error: 'Token geçersiz' };
+        return { ok: false, status: 401, error: 'Token geçersiz', unauthorized: true };
     }
 
     if (typeof fetchImpl !== 'function') {
@@ -86,8 +89,9 @@ export async function fetchObjections(
         return { ok: false, status: 0, error: `Ağ hatası: ${msg}` };
     }
 
-    if (response.status === 401) {
-        return { ok: false, status: 401, error: 'Token geçersiz' };
+    if (response.status === 401 || response.status === 403) {
+        if (token === undefined) clearToken();
+        return { ok: false, status: response.status, error: 'Token geçersiz', unauthorized: true };
     }
 
     if (!response.ok) {
@@ -129,9 +133,10 @@ export async function deleteObjection(
     { token, questionId, normalizedWord, type } = {},
     fetchImpl = globalThis.fetch
 ) {
-    const cleanToken = typeof token === 'string' ? token.trim() : '';
+    const resolvedToken = token !== undefined ? token : getToken();
+    const cleanToken = typeof resolvedToken === 'string' ? resolvedToken.trim() : '';
     if (!cleanToken) {
-        return { ok: false, status: 401, error: 'Token geçersiz' };
+        return { ok: false, status: 401, error: 'Token geçersiz', unauthorized: true };
     }
 
     if (typeof fetchImpl !== 'function') {
@@ -156,8 +161,9 @@ export async function deleteObjection(
         return { ok: false, status: 0, error: 'Silinemedi, tekrar dene' };
     }
 
-    if (response.status === 401) {
-        return { ok: false, status: 401, error: 'Token geçersiz' };
+    if (response.status === 401 || response.status === 403) {
+        if (token === undefined) clearToken();
+        return { ok: false, status: response.status, error: 'Token geçersiz', unauthorized: true };
     }
 
     if (!response.ok) {

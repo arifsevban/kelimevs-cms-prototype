@@ -6,6 +6,8 @@
  * - DELETE https://api.riestudio.com.tr/admin/user-reports/:uid
  */
 
+import { getToken, clearToken } from './adminAuth.js';
+
 export const USER_REPORTS_API_URL = 'https://api.riestudio.com.tr/admin/user-reports';
 export const USER_PHOTO_BLOCK_BASE_URL = 'https://api.riestudio.com.tr/admin/users';
 
@@ -74,7 +76,7 @@ export function sanitizePhotoUrl(url) {
 }
 
 function mapAdminError(status) {
-    if (status === 401) return 'Token geçersiz';
+    if (status === 401 || status === 403) return 'Token geçersiz';
     if (status === 404) return 'Kullanıcı bulunamadı';
     if (status === 410) return 'Hesap silinmiş';
     return 'İşlem yapılamadı, tekrar dene';
@@ -87,9 +89,10 @@ export async function fetchUserReports(
     { token, limit = 50, reason = 'all', blocked = 'all' } = {},
     fetchImpl = globalThis.fetch
 ) {
-    const cleanToken = typeof token === 'string' ? token.trim() : '';
+    const resolvedToken = token !== undefined ? token : getToken();
+    const cleanToken = typeof resolvedToken === 'string' ? resolvedToken.trim() : '';
     if (!cleanToken) {
-        return { ok: false, status: 401, error: 'Token geçersiz' };
+        return { ok: false, status: 401, error: 'Token geçersiz', unauthorized: true };
     }
 
     if (typeof fetchImpl !== 'function') {
@@ -117,10 +120,13 @@ export async function fetchUserReports(
     }
 
     if (!response.ok) {
+        const unauthorized = response.status === 401 || response.status === 403;
+        if (unauthorized && token === undefined) clearToken();
         return {
             ok: false,
             status: response.status,
-            error: mapAdminError(response.status)
+            error: mapAdminError(response.status),
+            unauthorized
         };
     }
 
@@ -144,9 +150,10 @@ export async function setUserPhotoBlock(
     { token, uid, blocked } = {},
     fetchImpl = globalThis.fetch
 ) {
-    const cleanToken = typeof token === 'string' ? token.trim() : '';
+    const resolvedToken = token !== undefined ? token : getToken();
+    const cleanToken = typeof resolvedToken === 'string' ? resolvedToken.trim() : '';
     if (!cleanToken) {
-        return { ok: false, status: 401, error: 'Token geçersiz' };
+        return { ok: false, status: 401, error: 'Token geçersiz', unauthorized: true };
     }
 
     if (!uid || typeof fetchImpl !== 'function') {
@@ -170,10 +177,13 @@ export async function setUserPhotoBlock(
     }
 
     if (!response.ok) {
+        const unauthorized = response.status === 401 || response.status === 403;
+        if (unauthorized && token === undefined) clearToken();
         return {
             ok: false,
             status: response.status,
-            error: mapAdminError(response.status)
+            error: mapAdminError(response.status),
+            unauthorized
         };
     }
 
@@ -198,9 +208,10 @@ export async function deleteUserReports(
     { token, uid, reason = '' } = {},
     fetchImpl = globalThis.fetch
 ) {
-    const cleanToken = typeof token === 'string' ? token.trim() : '';
+    const resolvedToken = token !== undefined ? token : getToken();
+    const cleanToken = typeof resolvedToken === 'string' ? resolvedToken.trim() : '';
     if (!cleanToken) {
-        return { ok: false, status: 401, error: 'Token geçersiz' };
+        return { ok: false, status: 401, error: 'Token geçersiz', unauthorized: true };
     }
 
     if (!uid || typeof fetchImpl !== 'function') {
@@ -225,10 +236,13 @@ export async function deleteUserReports(
     }
 
     if (!response.ok) {
+        const unauthorized = response.status === 401 || response.status === 403;
+        if (unauthorized && token === undefined) clearToken();
         return {
             ok: false,
             status: response.status,
-            error: mapAdminError(response.status)
+            error: mapAdminError(response.status),
+            unauthorized
         };
     }
 
@@ -353,8 +367,7 @@ export function renderUserReportsContentHTML(
 
                 const photoHtml = safePhotoUrl
                     ? `<div class="w-20 h-20 rounded-full overflow-hidden bg-neutral-950 border border-neutral-800 shrink-0 flex items-center justify-center">
-                            <img src="${escapeHtml(safePhotoUrl)}" alt="${escapeHtml(nickname)}" class="w-20 h-20 rounded-full object-cover"
-                                onerror="this.classList.add('hidden');if(this.nextElementSibling)this.nextElementSibling.classList.remove('hidden');">
+                            <img src="${escapeHtml(safePhotoUrl)}" alt="${escapeHtml(nickname)}" class="report-user-photo-img w-20 h-20 rounded-full object-cover">
                             <div class="hidden w-20 h-20 rounded-full items-center justify-center text-[11px] text-neutral-500 text-center px-2 flex">Fotoğraf yok</div>
                        </div>`
                     : `<div class="w-20 h-20 rounded-full bg-neutral-950 border border-neutral-800 shrink-0 flex items-center justify-center text-[11px] text-neutral-500 text-center px-2">

@@ -4,6 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com https://googleusercontent.com; connect-src 'self' https://api.riestudio.com.tr https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com; object-src 'none'; base-uri 'self'">
     <title>KelimeVS CMS - Soru Ekleme Paneli</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -506,15 +508,28 @@
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-3 px-6 py-4 shrink-0 bg-neutral-950/20">
-                        <div class="md:col-span-5 flex items-center gap-2">
-                            <input type="password" id="objections-token-input" autocomplete="off"
-                                placeholder="Admin Token girin (yalnızca bellekte tutulur)..."
-                                class="flex-1 px-4 py-2.5 bg-black border border-neutral-800 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-neutral-700 focus:border-neutral-600 transition text-sm">
-                            <button type="button" id="objections-fetch-btn"
-                                class="px-4 py-2.5 bg-white hover:bg-neutral-200 text-black rounded-xl text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5">
-                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                                <span>Getir</span>
-                            </button>
+                        <div class="md:col-span-5 flex flex-col gap-1.5">
+                            <div class="flex items-center gap-2">
+                                <input type="password" id="objections-token-input" autocomplete="off"
+                                    placeholder="Admin Token girin..."
+                                    class="flex-1 px-4 py-2.5 bg-black border border-neutral-800 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-neutral-700 focus:border-neutral-600 transition text-sm">
+                                <button type="button" id="objections-fetch-btn"
+                                    class="px-4 py-2.5 bg-white hover:bg-neutral-200 text-black rounded-xl text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5">
+                                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                    <span>Getir</span>
+                                </button>
+                                <button type="button" id="objections-logout-btn"
+                                    class="hidden px-3 py-2.5 bg-neutral-900 hover:bg-red-950/40 border border-neutral-800 hover:border-red-900/50 text-neutral-300 hover:text-red-300 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0 flex items-center gap-1.5"
+                                    title="Kayıtlı admin token'ını temizle ve çıkış yap">
+                                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                                    <span>Çıkış</span>
+                                </button>
+                            </div>
+                            <label class="inline-flex items-center gap-1.5 text-[11px] text-neutral-400 hover:text-neutral-200 cursor-pointer select-none w-fit">
+                                <input type="checkbox" id="objections-remember-checkbox"
+                                    class="w-3.5 h-3.5 accent-neutral-400 rounded bg-black border-neutral-800 cursor-pointer">
+                                <span>Bu cihazda hatırla (14 gün)</span>
+                            </label>
                         </div>
 
                         <div class="md:col-span-3 relative">
@@ -590,15 +605,28 @@
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-3 px-6 py-4 shrink-0 bg-neutral-950/20">
-                        <div class="md:col-span-4 flex items-center gap-2">
-                            <input type="password" id="reports-token-input" autocomplete="off"
-                                placeholder="Admin Token girin (yalnızca bellekte tutulur)..."
-                                class="flex-1 px-4 py-2.5 bg-black border border-neutral-800 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-neutral-700 focus:border-neutral-600 transition text-sm">
-                            <button type="button" id="reports-fetch-btn"
-                                class="px-4 py-2.5 bg-white hover:bg-neutral-200 text-black rounded-xl text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5">
-                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                                <span>Getir</span>
-                            </button>
+                        <div class="md:col-span-4 flex flex-col gap-1.5">
+                            <div class="flex items-center gap-2">
+                                <input type="password" id="reports-token-input" autocomplete="off"
+                                    placeholder="Admin Token girin..."
+                                    class="flex-1 px-4 py-2.5 bg-black border border-neutral-800 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-neutral-700 focus:border-neutral-600 transition text-sm">
+                                <button type="button" id="reports-fetch-btn"
+                                    class="px-4 py-2.5 bg-white hover:bg-neutral-200 text-black rounded-xl text-xs font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5">
+                                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                    <span>Getir</span>
+                                </button>
+                                <button type="button" id="reports-logout-btn"
+                                    class="hidden px-3 py-2.5 bg-neutral-900 hover:bg-red-950/40 border border-neutral-800 hover:border-red-900/50 text-neutral-300 hover:text-red-300 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0 flex items-center gap-1.5"
+                                    title="Kayıtlı admin token'ını temizle ve çıkış yap">
+                                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                                    <span>Çıkış</span>
+                                </button>
+                            </div>
+                            <label class="inline-flex items-center gap-1.5 text-[11px] text-neutral-400 hover:text-neutral-200 cursor-pointer select-none w-fit">
+                                <input type="checkbox" id="reports-remember-checkbox"
+                                    class="w-3.5 h-3.5 accent-neutral-400 rounded bg-black border-neutral-800 cursor-pointer">
+                                <span>Bu cihazda hatırla (14 gün)</span>
+                            </label>
                         </div>
 
                         <div class="md:col-span-3 relative">

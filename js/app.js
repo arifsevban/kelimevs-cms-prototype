@@ -201,6 +201,14 @@ import {
     removeUserReportFromList,
     renderUserReportsContentHTML
 } from './userReports.js';
+import {
+    getToken,
+    setToken,
+    clearToken,
+    isAuthed,
+    isRemembered,
+    verifyStoredToken
+} from './adminAuth.js';
 
 function toTurkishLowerCase(str) {
     if (!str) return '';
@@ -392,13 +400,14 @@ const objectionsBackdrop = document.getElementById('objections-backdrop');
 const objectionsCloseBtn = document.getElementById('objections-close-btn');
 const objectionsCountSpan = document.getElementById('objections-count');
 const objectionsTokenInput = document.getElementById('objections-token-input');
+const objectionsRememberCheckbox = document.getElementById('objections-remember-checkbox');
+const objectionsLogoutBtn = document.getElementById('objections-logout-btn');
 const objectionsFetchBtn = document.getElementById('objections-fetch-btn');
 const objectionsTypeFilter = document.getElementById('objections-type-filter');
 const objectionsSortSelect = document.getElementById('objections-sort-select');
 const objectionsLimitSelect = document.getElementById('objections-limit-select');
 const objectionsListContainer = document.getElementById('objections-list-container');
 
-let sharedAdminToken = ''; // Geri Bildirimler ve Şikayetler arasında yalnızca bellekte paylaşılır
 let objectionsRawGroups = [];
 let objectionsHasFetched = false;
 let objectionsLoading = false;
@@ -413,6 +422,8 @@ const reportsBackdrop = document.getElementById('reports-backdrop');
 const reportsCloseBtn = document.getElementById('reports-close-btn');
 const reportsCountSpan = document.getElementById('reports-count');
 const reportsTokenInput = document.getElementById('reports-token-input');
+const reportsRememberCheckbox = document.getElementById('reports-remember-checkbox');
+const reportsLogoutBtn = document.getElementById('reports-logout-btn');
 const reportsFetchBtn = document.getElementById('reports-fetch-btn');
 const reportsReasonFilter = document.getElementById('reports-reason-filter');
 const reportsBlockedFilter = document.getElementById('reports-blocked-filter');
@@ -760,7 +771,7 @@ function showToast(message, type = 'info') {
     toast.className += ` ${bgClass} ${borderClass} ${textClass}`;
     toast.innerHTML = `
         <i data-lucide="${icon}" class="w-5 h-5 flex-shrink-0"></i>
-        <div class="text-xs font-semibold flex-1 leading-relaxed">${message}</div>
+        <div class="text-xs font-semibold flex-1 leading-relaxed">${escapeHtml(message)}</div>
         <button type="button" class="text-neutral-400 hover:text-white transition focus:outline-none cursor-pointer">
             <i data-lucide="x" class="w-4 h-4"></i>
         </button>
@@ -987,7 +998,7 @@ function renderCustomExportQuestionsList() {
 
         return `
             <label class="flex items-start gap-3 p-2.5 bg-neutral-900/80 hover:bg-neutral-800 border border-neutral-800/80 rounded-xl cursor-pointer transition">
-                <input type="checkbox" data-qid="${q.id}" class="custom-export-q-check mt-1 text-emerald-500 focus:ring-emerald-500 bg-neutral-950 border-neutral-700 rounded" ${isChecked ? 'checked' : ''}>
+                <input type="checkbox" data-qid="${escapeHtml(q.id)}" class="custom-export-q-check mt-1 text-emerald-500 focus:ring-emerald-500 bg-neutral-950 border-neutral-700 rounded" ${isChecked ? 'checked' : ''}>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2">
                         <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">#${idx + 1}</span>
@@ -1552,15 +1563,74 @@ function renderObjectionsList() {
     if (window.lucide) lucide.createIcons();
 }
 
+function syncAdminAuthUI() {
+    const token = getToken();
+    const authed = Boolean(token);
+    const remembered = isRemembered();
+
+    if (objectionsTokenInput && !objectionsTokenInput.value && token) {
+        objectionsTokenInput.value = token;
+    }
+    if (reportsTokenInput && !reportsTokenInput.value && token) {
+        reportsTokenInput.value = token;
+    }
+    if (!authed) {
+        if (objectionsTokenInput) objectionsTokenInput.value = '';
+        if (reportsTokenInput) reportsTokenInput.value = '';
+    }
+    if (objectionsRememberCheckbox) objectionsRememberCheckbox.checked = remembered;
+    if (reportsRememberCheckbox) reportsRememberCheckbox.checked = remembered;
+
+    if (objectionsLogoutBtn) objectionsLogoutBtn.classList.toggle('hidden', !authed);
+    if (reportsLogoutBtn) reportsLogoutBtn.classList.toggle('hidden', !authed);
+}
+
+function saveAdminTokenFromInput(inputEl, rememberCheckboxEl) {
+    const raw = inputEl ? inputEl.value.trim() : '';
+    if (!raw) return getToken();
+    const remember = Boolean(rememberCheckboxEl && rememberCheckboxEl.checked);
+    setToken(raw, remember);
+    if (objectionsTokenInput) objectionsTokenInput.value = raw;
+    if (reportsTokenInput) reportsTokenInput.value = raw;
+    syncAdminAuthUI();
+    return raw;
+}
+
+function handleAdminSessionCleared(showInvalidError = false) {
+    clearToken();
+    objectionsRawGroups = [];
+    objectionsHasFetched = false;
+    objectionsLoading = false;
+    objectionsConfirmTarget = null;
+    objectionsDeletingTarget = null;
+    objectionsError = showInvalidError ? 'Token geçersiz' : '';
+
+    reportsRawList = [];
+    reportsTotalCount = 0;
+    reportsHasFetched = false;
+    reportsLoading = false;
+    reportsConfirmAction = null;
+    reportsBusyUid = null;
+    reportsError = showInvalidError ? 'Token geçersiz' : '';
+
+    syncAdminAuthUI();
+
+    if (objectionsModal && !objectionsModal.classList.contains('hidden')) {
+        renderObjectionsList();
+    }
+    if (reportsModal && !reportsModal.classList.contains('hidden')) {
+        renderUserReportsList();
+    }
+}
+
 async function loadObjections() {
     if (!currentUser) {
         showToast('Geri bildirimleri görüntülemek için önce yönetici girişi yapmalısınız.', 'error');
         return;
     }
 
-    if (objectionsTokenInput) {
-        sharedAdminToken = objectionsTokenInput.value.trim();
-        if (reportsTokenInput) reportsTokenInput.value = sharedAdminToken;
+    if (objectionsTokenInput && objectionsTokenInput.value.trim()) {
+        saveAdminTokenFromInput(objectionsTokenInput, objectionsRememberCheckbox);
     }
 
     const limit = objectionsLimitSelect ? objectionsLimitSelect.value : 50;
@@ -1571,12 +1641,17 @@ async function loadObjections() {
     renderObjectionsList();
 
     const result = await fetchObjections({
-        token: sharedAdminToken,
         limit,
         type: typeFilter
     });
 
     objectionsLoading = false;
+
+    if (result.unauthorized || result.status === 401 || result.status === 403) {
+        handleAdminSessionCleared(true);
+        return;
+    }
+
     objectionsHasFetched = true;
 
     if (!result.ok) {
@@ -1587,6 +1662,7 @@ async function loadObjections() {
         objectionsRawGroups = result.groups;
     }
 
+    syncAdminAuthUI();
     renderObjectionsList();
 }
 
@@ -1597,9 +1673,7 @@ function openObjectionsModal() {
     }
     if (!objectionsModal || !objectionsCard) return;
 
-    if (objectionsTokenInput && !objectionsTokenInput.value && sharedAdminToken) {
-        objectionsTokenInput.value = sharedAdminToken;
-    }
+    syncAdminAuthUI();
 
     objectionsModal.classList.remove('hidden');
     document.body.classList.add('overflow-hidden');
@@ -1608,7 +1682,7 @@ function openObjectionsModal() {
         objectionsCard.classList.add('scale-100', 'opacity-100');
     });
 
-    if (sharedAdminToken && !objectionsHasFetched) {
+    if (isAuthed() && !objectionsHasFetched) {
         loadObjections();
     } else {
         renderObjectionsList();
@@ -1662,9 +1736,8 @@ async function loadUserReports() {
         return;
     }
 
-    if (reportsTokenInput) {
-        sharedAdminToken = reportsTokenInput.value.trim();
-        if (objectionsTokenInput) objectionsTokenInput.value = sharedAdminToken;
+    if (reportsTokenInput && reportsTokenInput.value.trim()) {
+        saveAdminTokenFromInput(reportsTokenInput, reportsRememberCheckbox);
     }
 
     const limit = reportsLimitSelect ? reportsLimitSelect.value : 50;
@@ -1676,13 +1749,18 @@ async function loadUserReports() {
     renderUserReportsList();
 
     const result = await fetchUserReports({
-        token: sharedAdminToken,
         limit,
         reason,
         blocked
     });
 
     reportsLoading = false;
+
+    if (result.unauthorized || result.status === 401 || result.status === 403) {
+        handleAdminSessionCleared(true);
+        return;
+    }
+
     reportsHasFetched = true;
 
     if (!result.ok) {
@@ -1695,6 +1773,7 @@ async function loadUserReports() {
         reportsTotalCount = result.total;
     }
 
+    syncAdminAuthUI();
     renderUserReportsList();
 }
 
@@ -1705,9 +1784,7 @@ function openReportsModal() {
     }
     if (!reportsModal || !reportsCard) return;
 
-    if (reportsTokenInput && !reportsTokenInput.value && sharedAdminToken) {
-        reportsTokenInput.value = sharedAdminToken;
-    }
+    syncAdminAuthUI();
 
     reportsModal.classList.remove('hidden');
     document.body.classList.add('overflow-hidden');
@@ -1716,7 +1793,7 @@ function openReportsModal() {
         reportsCard.classList.add('scale-100', 'opacity-100');
     });
 
-    if (sharedAdminToken && !reportsHasFetched) {
+    if (isAuthed() && !reportsHasFetched) {
         loadUserReports();
     } else {
         renderUserReportsList();
@@ -1948,20 +2025,7 @@ function updateAuthUI(user) {
             authHeaderSection.classList.remove('flex');
         }
         if (authPasswordInput) authPasswordInput.value = '';
-        sharedAdminToken = '';
-        objectionsRawGroups = [];
-        objectionsHasFetched = false;
-        objectionsError = '';
-        objectionsConfirmTarget = null;
-        objectionsDeletingTarget = null;
-        if (objectionsTokenInput) objectionsTokenInput.value = '';
-        reportsRawList = [];
-        reportsTotalCount = 0;
-        reportsHasFetched = false;
-        reportsError = '';
-        reportsConfirmAction = null;
-        reportsBusyUid = null;
-        if (reportsTokenInput) reportsTokenInput.value = '';
+        handleAdminSessionCleared(false);
     }
     if (window.lucide) lucide.createIcons();
 }
@@ -1998,20 +2062,7 @@ async function loginUser(email, password) {
         await signInWithEmailAndPassword(auth, email, password);
         showToast("Yönetici girişi başarılı!", "success");
         if (authPasswordInput) authPasswordInput.value = '';
-        sharedAdminToken = '';
-        objectionsRawGroups = [];
-        objectionsHasFetched = false;
-        objectionsError = '';
-        objectionsConfirmTarget = null;
-        objectionsDeletingTarget = null;
-        if (objectionsTokenInput) objectionsTokenInput.value = '';
-        reportsRawList = [];
-        reportsTotalCount = 0;
-        reportsHasFetched = false;
-        reportsError = '';
-        reportsConfirmAction = null;
-        reportsBusyUid = null;
-        if (reportsTokenInput) reportsTokenInput.value = '';
+        handleAdminSessionCleared(false);
         if (configPanel && !configPanel.classList.contains('hidden')) {
             configPanel.classList.add('hidden');
         }
@@ -2301,7 +2352,7 @@ async function changeCategoryOfQuestion(q) {
 
     const optionsHtml = cats
         .filter(c => c.value !== q.category)
-        .map(c => `<option value="${c.value}">${c.label}</option>`)
+        .map(c => `<option value="${escapeHtml(c.value)}">${escapeHtml(c.label)}</option>`)
         .join('');
 
     if (!optionsHtml) {
@@ -3168,9 +3219,16 @@ if (objectionsSortSelect) {
 
 if (objectionsLimitSelect) {
     objectionsLimitSelect.onchange = () => {
-        if (objectionsHasFetched || sharedAdminToken) {
+        if (objectionsHasFetched || isAuthed()) {
             loadObjections();
         }
+    };
+}
+
+if (objectionsLogoutBtn) {
+    objectionsLogoutBtn.onclick = () => {
+        handleAdminSessionCleared(false);
+        showToast('Admin oturumu kapatıldı.', 'info');
     };
 }
 
@@ -3215,9 +3273,8 @@ if (objectionsListContainer) {
                 type: confirmBtn.getAttribute('data-type') || ''
             };
 
-            if (objectionsTokenInput && !sharedAdminToken) {
-                sharedAdminToken = objectionsTokenInput.value.trim();
-                if (reportsTokenInput) reportsTokenInput.value = sharedAdminToken;
+            if (objectionsTokenInput && !isAuthed()) {
+                saveAdminTokenFromInput(objectionsTokenInput, objectionsRememberCheckbox);
             }
 
             objectionsConfirmTarget = null;
@@ -3225,13 +3282,18 @@ if (objectionsListContainer) {
             renderObjectionsList();
 
             const res = await deleteObjection({
-                token: sharedAdminToken,
                 questionId: target.questionId,
                 normalizedWord: target.normalizedWord,
                 type: target.type
             });
 
             objectionsDeletingTarget = null;
+
+            if (res.unauthorized || res.status === 401 || res.status === 403) {
+                handleAdminSessionCleared(true);
+                showToast('Token geçersiz', 'error');
+                return;
+            }
 
             if (!res.ok) {
                 showToast(res.error || 'Silinemedi, tekrar dene', 'error');
@@ -3273,12 +3335,31 @@ if (reportsTokenInput) {
 [reportsReasonFilter, reportsBlockedFilter, reportsLimitSelect].forEach((el) => {
     if (el) {
         el.onchange = () => {
-            if (reportsHasFetched || sharedAdminToken) {
+            if (reportsHasFetched || isAuthed()) {
                 loadUserReports();
             }
         };
     }
 });
+
+if (reportsLogoutBtn) {
+    reportsLogoutBtn.onclick = () => {
+        handleAdminSessionCleared(false);
+        showToast('Admin oturumu kapatıldı.', 'info');
+    };
+}
+
+if (reportsListContainer) {
+    reportsListContainer.addEventListener('error', (e) => {
+        const img = e.target;
+        if (img && img.tagName === 'IMG' && img.classList && img.classList.contains('report-user-photo-img')) {
+            img.classList.add('hidden');
+            if (img.nextElementSibling) {
+                img.nextElementSibling.classList.remove('hidden');
+            }
+        }
+    }, true);
+}
 
 if (reportsListContainer) {
     reportsListContainer.addEventListener('click', async (e) => {
@@ -3341,9 +3422,8 @@ if (reportsListContainer) {
         const confirmBtn = e.target.closest('.report-action-confirm-btn');
         if (confirmBtn && reportsConfirmAction) {
             const action = reportsConfirmAction;
-            if (reportsTokenInput && !sharedAdminToken) {
-                sharedAdminToken = reportsTokenInput.value.trim();
-                if (objectionsTokenInput) objectionsTokenInput.value = sharedAdminToken;
+            if (reportsTokenInput && !isAuthed()) {
+                saveAdminTokenFromInput(reportsTokenInput, reportsRememberCheckbox);
             }
 
             reportsConfirmAction = null;
@@ -3353,19 +3433,23 @@ if (reportsListContainer) {
             let res;
             if (action.kind === 'photo_block') {
                 res = await setUserPhotoBlock({
-                    token: sharedAdminToken,
                     uid: action.uid,
                     blocked: action.blocked
                 });
             } else {
                 res = await deleteUserReports({
-                    token: sharedAdminToken,
                     uid: action.uid,
                     reason: action.kind === 'delete_reason' ? action.reason : ''
                 });
             }
 
             reportsBusyUid = null;
+
+            if (res.unauthorized || res.status === 401 || res.status === 403) {
+                handleAdminSessionCleared(true);
+                showToast('Token geçersiz', 'error');
+                return;
+            }
 
             if (!res.ok) {
                 showToast(res.error || 'İşlem yapılamadı, tekrar dene', 'error');
@@ -3425,6 +3509,19 @@ async function initApp() {
 
     if (window.lucide) {
         lucide.createIcons();
+    }
+
+    // Açılışta saklı admin token varsa hafif GET ile doğrula (401/403 -> sil, ağ hatası -> silme)
+    if (isAuthed()) {
+        const verifyRes = await verifyStoredToken();
+        if (verifyRes.status === 'valid') {
+            syncAdminAuthUI();
+        } else if (verifyRes.status === 'unauthorized') {
+            handleAdminSessionCleared(false);
+        } else if (verifyRes.status === 'network_error') {
+            syncAdminAuthUI();
+            showToast('Admin sunucusuna bağlanılamadı.', 'warning');
+        }
     }
 }
 
