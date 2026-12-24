@@ -503,6 +503,46 @@ function loadCategories() {
 
 let questionsIndex = [];
 
+function extractQuestionTimestamp(id, qData) {
+    if (qData && typeof qData === 'object') {
+        const rawTs = qData.createdAt ?? qData.created_at ?? qData.timestamp;
+        if (typeof rawTs === 'number' && Number.isFinite(rawTs) && rawTs > 0) {
+            return rawTs < 1e12 ? rawTs * 1000 : rawTs;
+        }
+        if (typeof rawTs === 'string' && rawTs.trim()) {
+            const numTs = Number(rawTs);
+            if (Number.isFinite(numTs) && numTs > 0) {
+                return numTs < 1e12 ? numTs * 1000 : numTs;
+            }
+            const parsedDate = Date.parse(rawTs);
+            if (Number.isFinite(parsedDate) && parsedDate > 0) {
+                return parsedDate;
+            }
+        }
+    }
+
+    if (typeof id === 'string') {
+        const match = id.match(/(?:^|_)(\d{10,13})(?:_|$)/);
+        if (match) {
+            const num = Number(match[1]);
+            if (Number.isFinite(num) && num > 0) {
+                return match[1].length <= 10 ? num * 1000 : num;
+            }
+        }
+    }
+
+    return 0;
+}
+
+function compareQuestionsNewestFirst(a, b) {
+    const tsA = a.sortTimestamp || 0;
+    const tsB = b.sortTimestamp || 0;
+    if (tsA !== tsB) {
+        return tsB - tsA;
+    }
+    return b.id.localeCompare(a.id, undefined, { numeric: true, sensitivity: 'base' });
+}
+
 function rebuildQuestionsIndex() {
     const list = [];
     const categoryNamesMap = {};
@@ -544,11 +584,12 @@ function rebuildQuestionsIndex() {
                 acceptable_answers: acceptableAnswersMap,
                 normQuestion: toTurkishLowerCase(qData.question || ''),
                 normAnswers: answerTerms.join(' '),
-                normId: toTurkishLowerCase(questionId)
+                normId: toTurkishLowerCase(questionId),
+                sortTimestamp: extractQuestionTimestamp(questionId, qData)
             });
         }
     }
-    list.sort((a, b) => b.id.localeCompare(a.id));
+    list.sort(compareQuestionsNewestFirst);
     questionsIndex = list;
 }
 
